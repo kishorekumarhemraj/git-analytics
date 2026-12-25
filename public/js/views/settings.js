@@ -3,18 +3,40 @@ import { icon } from '../icons.js';
 import { store } from '../state.js';
 import { escapeHtml, formatBytes, toast } from '../utils.js';
 
-export async function renderSettingsView(container, callbacks) {
+export async function renderSettingsView(container, callbacks, opts = {}) {
   let session = store.state.session;
   try {
     session = await api.bootstrap();
     store.set({ session });
   } catch { /* use cached */ }
 
+  let formState = {
+    host: opts.providerHost || '',
+    type: opts.providerType === 'gitlab' ? 'gitlab' : (opts.providerType === 'github' ? 'github' : 'github'),
+    baseUrl: opts.providerBaseUrl || ''
+  };
+  let testStatus = null; // { ok: boolean, message: string }
+
+  const placeholdersForType = (type) => type === 'gitlab'
+    ? {
+        host: 'gitlab.company.com',
+        base: 'https://gitlab.company.com (/api/v4 optional)',
+        token: 'glpat-... (read_api scope)',
+        hint: 'Supports GitLab.com and self-hosted GitLab (including custom ports and subpaths like https://git.company.com/gitlab). Create a personal access token with the read_api scope. For internal/self-signed CAs, set NODE_EXTRA_CA_CERTS before starting Git Analytics.'
+      }
+    : {
+        host: 'github.com',
+        base: 'https://api.github.com',
+        token: 'ghp_... / github_pat_...',
+        hint: 'Supports GitHub.com and GitHub Enterprise Server (default API base: https://<host>/api/v3).'
+      };
+
   const render = () => {
     const dirs = session?.authorizedDirs || [];
     const providers = session?.providers || [];
     const categories = session?.branchCategories || [];
     const cache = session?.cacheStats || {};
+    const ph = placeholdersForType(formState.type);
 
     container.innerHTML = `
       <div class="view-padded">
@@ -83,19 +105,24 @@ export async function renderSettingsView(container, callbacks) {
         <div class="card" style="margin-bottom:14px">
           <div class="card-header"><h2 class="card-title">${icon('mr', 15)} Provider Integrations (GitHub / GitLab)</h2></div>
           <p class="card-subtitle" style="margin:0 0 12px">Tokens are encrypted locally with AES-256-GCM inside your OS app data directory and never returned to the browser. Azure DevOps and Bitbucket are supported via future adapter extensions.</p>
-          <form id="set-prov-form" style="display:grid;grid-template-columns:1fr 140px 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:12px">
-            <div><label class="card-subtitle">Host</label><input class="input input-sm" style="width:100%" id="sp-host" placeholder="github.com" required /></div>
-            <div><label class="card-subtitle">Type</label><select class="select select-sm" style="width:100%" id="sp-type"><option value="github">GitHub / GHES</option><option value="gitlab">GitLab / Self-managed</option></select></div>
-            <div><label class="card-subtitle">API Base URL (optional)</label><input class="input input-sm" style="width:100%" id="sp-base" placeholder="https://api.github.com" /></div>
-            <div><label class="card-subtitle">Read-only Token</label><input class="input input-sm" type="password" style="width:100%" id="sp-token" placeholder="ghp_... / glpat-..." /></div>
+          <form id="set-prov-form" style="display:grid;grid-template-columns:1fr 165px 1.2fr 1fr auto auto;gap:8px;align-items:end;margin-bottom:8px">
+            <div><label class="card-subtitle">Host (or URL)</label><input class="input input-sm" style="width:100%" id="sp-host" placeholder="${escapeHtml(ph.host)}" value="${escapeHtml(formState.host)}" required /></div>
+            <div><label class="card-subtitle">Type</label><select class="select select-sm" style="width:100%" id="sp-type"><option value="github" ${formState.type === 'github' ? 'selected' : ''}>GitHub / GHES</option><option value="gitlab" ${formState.type === 'gitlab' ? 'selected' : ''}>GitLab / Self-hosted</option></select></div>
+            <div><label class="card-subtitle">API Base URL (optional)</label><input class="input input-sm" style="width:100%" id="sp-base" placeholder="${escapeHtml(ph.base)}" value="${escapeHtml(formState.baseUrl)}" /></div>
+            <div><label class="card-subtitle">Read-only Token</label><input class="input input-sm" type="password" style="width:100%" id="sp-token" placeholder="${escapeHtml(ph.token)}" /></div>
+            <button type="button" class="btn btn-sm" id="sp-test-btn">Test</button>
             <button type="submit" class="btn btn-primary btn-sm">Save</button>
           </form>
+          <div class="card-subtitle" id="sp-hint" style="margin:0 0 10px;font-size:11.5px">${escapeHtml(ph.hint)}</div>
+          ${testStatus ? `<div class="callout ${testStatus.ok ? 'info' : 'warn'}" style="margin-bottom:10px">${icon(testStatus.ok ? 'check' : 'warn', 14)}<span>${escapeHtml(testStatus.message)}</span></div>` : ''}
           <div class="list-stack">
             ${providers.length === 0 ? '<div class="card-subtitle">No external providers configured. Git Analytics works fully offline.</div>' : providers.map(p => `
               <div class="list-row" style="cursor:default;border:1px solid var(--border-subtle);margin-bottom:3px">
                 <span class="badge badge-accent">${escapeHtml(p.type)}</span>
                 <span class="mono" style="font-weight:600">${escapeHtml(p.host)}</span>
                 <span class="card-subtitle" style="flex:1">${escapeHtml(p.baseUrl)} · ${p.hasToken ? '<span style="color:var(--green)">Token stored securely</span>' : 'No token (public repos only)'}</span>
+                <button class="btn btn-sm" type="button" data-test-prov="${escapeHtml(p.host)}" title="Test connection">Test</button>
+                <button class="btn btn-sm" type="button" data-edit-prov="${escapeHtml(p.host)}" title="Edit provider">Edit</button>
                 <button class="icon-btn" data-rm-prov="${escapeHtml(p.host)}" title="Remove provider">${icon('trash', 13)}</button>
               </div>
             `).join('')}
@@ -161,25 +188,108 @@ export async function renderSettingsView(container, callbacks) {
       session.authorizedDirs = res.authorizedDirs;
       render();
     }));
+    const formatTestResult = (res) => {
+      const label = res.type === 'gitlab' ? 'GitLab' : 'GitHub';
+      const who = res.username ? ` as ${res.username}` : ' (public access)';
+      const ver = res.version ? ` · v${res.version}` : '';
+      return `Connected to ${label} at ${res.baseUrl}${who}${ver}`;
+    };
+
+    container.querySelector('#sp-type')?.addEventListener('change', (e) => {
+      const nextType = e.target.value;
+      const nextPh = placeholdersForType(nextType);
+      formState = {
+        host: container.querySelector('#sp-host').value,
+        type: nextType,
+        baseUrl: container.querySelector('#sp-base').value
+      };
+      container.querySelector('#sp-host').placeholder = nextPh.host;
+      container.querySelector('#sp-base').placeholder = nextPh.base;
+      container.querySelector('#sp-token').placeholder = nextPh.token;
+      const hintEl = container.querySelector('#sp-hint');
+      if (hintEl) hintEl.textContent = nextPh.hint;
+    });
+
+    container.querySelector('#sp-test-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const host = container.querySelector('#sp-host').value.trim();
+      const type = container.querySelector('#sp-type').value;
+      const baseUrl = container.querySelector('#sp-base').value.trim();
+      const token = container.querySelector('#sp-token').value.trim();
+      if (!host) {
+        toast('Enter a host or URL first', 'warn');
+        return;
+      }
+      formState = { host, type, baseUrl };
+      btn.disabled = true;
+      btn.textContent = 'Testing…';
+      try {
+        const res = await api.post('/api/providers/test', {
+          host,
+          type,
+          baseUrl: baseUrl || undefined,
+          token: token || undefined
+        });
+        testStatus = { ok: true, message: formatTestResult(res) };
+        toast('Connection succeeded', 'success');
+      } catch (err) {
+        testStatus = { ok: false, message: err.message };
+        toast(err.message, 'error');
+      }
+      render();
+    });
+
     container.querySelector('#set-prov-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
+        const host = container.querySelector('#sp-host').value.trim();
+        const type = container.querySelector('#sp-type').value;
+        const baseUrl = container.querySelector('#sp-base').value.trim();
+        const token = container.querySelector('#sp-token').value.trim();
         const res = await api.post('/api/providers', {
-          host: container.querySelector('#sp-host').value.trim(),
-          type: container.querySelector('#sp-type').value,
-          baseUrl: container.querySelector('#sp-base').value.trim() || undefined,
-          token: container.querySelector('#sp-token').value.trim() || undefined
+          host,
+          type,
+          baseUrl: baseUrl || undefined,
+          token: token || undefined
         });
         session.providers = res.providers;
+        formState = { host: '', type, baseUrl: '' };
+        testStatus = null;
         toast('Provider saved securely', 'success');
         render();
       } catch (err) {
         toast(err.message, 'error');
       }
     });
+
+    container.querySelectorAll('[data-edit-prov]').forEach(btn => btn.addEventListener('click', () => {
+      const p = providers.find(x => x.host === btn.dataset.editProv);
+      if (!p) return;
+      formState = { host: p.host, type: p.type, baseUrl: p.baseUrl || '' };
+      testStatus = null;
+      render();
+      container.querySelector('#sp-token')?.focus();
+    }));
+
+    container.querySelectorAll('[data-test-prov]').forEach(btn => btn.addEventListener('click', async () => {
+      const host = btn.dataset.testProv;
+      btn.disabled = true;
+      btn.textContent = 'Testing…';
+      try {
+        const res = await api.post('/api/providers/test', { host });
+        testStatus = { ok: true, message: formatTestResult(res) };
+        toast('Connection succeeded', 'success');
+      } catch (err) {
+        testStatus = { ok: false, message: err.message };
+        toast(err.message, 'error');
+      }
+      render();
+    }));
+
     container.querySelectorAll('[data-rm-prov]').forEach(btn => btn.addEventListener('click', async () => {
       const res = await api.del('/api/providers', { host: btn.dataset.rmProv });
       session.providers = res.providers;
+      testStatus = null;
       toast('Provider removed', 'info');
       render();
     }));

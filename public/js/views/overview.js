@@ -69,7 +69,9 @@ export async function renderOverviewView(container, callbacks) {
   const mrValue = ov.providerConnected ? formatNumber(ov.mergeRequestsCount) : 'Unavailable';
   const mrMeta = ov.providerConnected
     ? `From ${escapeHtml(ov.providerType || 'provider')} API`
-    : (detectedProvider?.type ? `Connect ${detectedProvider.type} to enrich` : 'No provider connected');
+    : (detectedProvider?.type
+      ? `Connect ${detectedProvider.type} to enrich`
+      : (detectedProvider?.host ? `Configure ${detectedProvider.host} to enrich` : 'No provider connected'));
 
   container.innerHTML = `
     <div class="view-padded">

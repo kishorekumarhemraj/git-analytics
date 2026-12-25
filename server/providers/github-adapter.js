@@ -48,6 +48,31 @@ export class GitHubAdapter extends BaseProviderAdapter {
     return `${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
   }
 
+  async testInstance({ signal = null } = {}) {
+    if (this.token) {
+      const user = await this._getJson('/user', { signal });
+      return {
+        ok: true,
+        type: 'github',
+        baseUrl: this.baseUrl,
+        authenticated: true,
+        username: user.login || null,
+        name: user.name || null,
+        version: null
+      };
+    }
+    await this._getJson('/rate_limit', { signal });
+    return {
+      ok: true,
+      type: 'github',
+      baseUrl: this.baseUrl,
+      authenticated: false,
+      username: null,
+      name: null,
+      version: null
+    };
+  }
+
   async testConnection({ signal = null } = {}) {
     const data = await this._getJson(`/repos/${this._encodedRepoPath()}`, { signal });
     return {

@@ -256,7 +256,7 @@ async function navigate(viewId, opts = {}, { recordHistory = true, urlMode = 'pu
       await renderComparisonView(container, callbacks, opts);
       break;
     case 'settings':
-      await renderSettingsView(container, callbacks);
+      await renderSettingsView(container, callbacks, opts);
       break;
     default:
       await renderOverviewView(container, callbacks);

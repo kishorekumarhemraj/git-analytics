@@ -282,6 +282,11 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           const providers = providerManager.saveProvider(body);
           return sendJson(res, 200, { providers });
         }
+        if (method === 'POST' && pathname === '/api/providers/test') {
+          const body = await readJsonBody(req);
+          const result = await providerManager.testProvider(body);
+          return sendJson(res, 200, result);
+        }
         if (method === 'DELETE' && pathname === '/api/providers') {
           const body = await readJsonBody(req);
           const providers = providerManager.deleteProvider(body.host);

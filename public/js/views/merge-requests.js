@@ -56,7 +56,9 @@ export async function renderMergeRequestsView(container, callbacks) {
                 <div style="margin-top:3px">
                   ${detected?.type
                     ? `Detected remote <code class="mono">${escapeHtml(detected.host)}/${escapeHtml(detected.slug)}</code> (${escapeHtml(detected.type)}). Configure an optional read-only token in Settings and click Sync to enrich history.`
-                    : 'No GitHub or GitLab remote is configured for this repository. Git Analytics strictly distinguishes Git merge commits from provider pull/merge requests and does not fabricate PR boundaries.'}
+                    : (detected?.host
+                      ? `Detected remote <code class="mono">${escapeHtml(detected.host)}/${escapeHtml(detected.slug)}</code>. If this is a self-hosted GitLab or GitHub Enterprise instance, configure it in Settings to sync merge requests and releases.`
+                      : 'No GitHub or GitLab remote is configured for this repository. Git Analytics strictly distinguishes Git merge commits from provider pull/merge requests and does not fabricate PR boundaries.')}
                 </div>
               </div>
             </div>
@@ -106,7 +108,16 @@ export async function renderMergeRequestsView(container, callbacks) {
       </div>
     `;
 
-    container.querySelector('#mr-settings-btn')?.addEventListener('click', () => callbacks.onNavigate?.('settings'));
+    container.querySelector('#mr-settings-btn')?.addEventListener('click', () => {
+      const opts = detected?.host
+        ? {
+            providerHost: detected.host,
+            providerType: detected.type === 'gitlab' ? 'gitlab' : (detected.type === 'github' ? 'github' : 'gitlab'),
+            providerBaseUrl: detected.baseUrl || ''
+          }
+        : {};
+      callbacks.onNavigate?.('settings', opts);
+    });
     container.querySelector('#mr-graph-btn')?.addEventListener('click', () => callbacks.onOpenMRGraph?.());
     container.querySelector('#mr-sync-btn')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
@@ -120,7 +131,7 @@ export async function renderMergeRequestsView(container, callbacks) {
       } catch (err) {
         toast(err.message, 'error');
         btn.disabled = false;
-        btn.innerHTML = `${icon('refresh', 13)} Sync`;
+        btn.innerHTML = `${icon('refresh', 13)} Sync from ${escapeHtml(detected.type)}`;
       }
     });
 

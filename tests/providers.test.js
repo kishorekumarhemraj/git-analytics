@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { GitHubAdapter } from '../server/providers/github-adapter.js';
-import { GitLabAdapter } from '../server/providers/gitlab-adapter.js';
-import { parseRemoteHost } from '../server/providers/provider-manager.js';
+import { GitLabAdapter, normalizeGitLabBaseUrl } from '../server/providers/gitlab-adapter.js';
+import { normalizeProviderInput, parseRemoteHost, ProviderManager } from '../server/providers/provider-manager.js';
+import { RepoManager } from '../server/repo-manager.js';
+import { SecretVault } from '../server/security.js';
 
 describe('provider adapters (mocked local HTTP)', () => {
   it('parses remote host URLs accurately across GitHub, GitLab, Enterprise, Azure, Bitbucket', () => {
@@ -78,6 +83,124 @@ describe('provider adapters (mocked local HTTP)', () => {
       assert.equal(mrs[0].number, 7);
       const rels = await adapter.fetchReleases();
       assert.equal(rels[0].tagName, 'v2.0');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('normalizes self-hosted GitLab hosts, ports, subpaths, and trailing /api/v4', () => {
+    assert.equal(normalizeGitLabBaseUrl('https://git.company.com/api/v4/'), 'https://git.company.com');
+    assert.equal(normalizeGitLabBaseUrl('https://git.company.com/gitlab/api/v4'), 'https://git.company.com/gitlab');
+
+    assert.deepEqual(
+      normalizeProviderInput({ host: 'https://git.acme.internal:8443/gitlab/api/v4/', type: 'gitlab' }),
+      { host: 'git.acme.internal', type: 'gitlab', baseUrl: 'https://git.acme.internal:8443/gitlab' }
+    );
+    assert.deepEqual(
+      normalizeProviderInput({ host: 'git.acme.internal:8443', type: 'gitlab' }),
+      { host: 'git.acme.internal', type: 'gitlab', baseUrl: 'https://git.acme.internal:8443' }
+    );
+    assert.deepEqual(
+      normalizeProviderInput({ host: 'git.acme.internal', type: 'gitlab', baseUrl: 'http://git.acme.internal:8080/api/v4' }),
+      { host: 'git.acme.internal', type: 'gitlab', baseUrl: 'http://git.acme.internal:8080' }
+    );
+  });
+
+  it('connects to self-hosted GitLab under custom hostname and subpath via ProviderManager', async () => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/gitlab/api/v4/user') {
+        assert.equal(req.headers['private-token'], 'glpat-selfhosted-secret');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ username: 'dev', name: 'Dev User' }));
+      } else if (req.url === '/gitlab/api/v4/version') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ version: '17.5.1' }));
+      } else if (req.url === '/gitlab/api/v4/projects?per_page=1') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify([]));
+      } else if (req.url === '/gitlab/api/v4/projects/group%2Fsub%2Frepo') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ path_with_namespace: 'group/sub/repo', default_branch: 'main', visibility: 'internal', web_url: 'http://127.0.0.1/gitlab/group/sub/repo' }));
+      } else if (req.url.startsWith('/gitlab/api/v4/projects/group%2Fsub%2Frepo/merge_requests')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify([{
+          iid: 12, title: 'Subpath MR', description: '', state: 'opened',
+          author: { name: 'Dev', username: 'dev' }, source_branch: 'feat/x', target_branch: 'main',
+          created_at: '2026-03-01T00:00:00Z', web_url: 'http://127.0.0.1/gitlab/group/sub/repo/-/merge_requests/12'
+        }]));
+      } else if (req.url.startsWith('/gitlab/api/v4/projects/group%2Fsub%2Frepo/releases')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify([]));
+      } else {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ message: `Unexpected URL: ${req.url}` }));
+      }
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'git-analytics-prov-'));
+    try {
+      const repoManager = new RepoManager(path.join(tmp, 'state.json'));
+      const vault = new SecretVault(path.join(tmp, 'vault.enc.json'), path.join(tmp, 'vault.key'));
+      const saved = new Map();
+      const cache = {
+        loadProviderData: (id, key) => saved.get(`${id}:${key}`) || null,
+        saveProviderData: (id, key, payload) => saved.set(`${id}:${key}`, { payload })
+      };
+      const pm = new ProviderManager(repoManager, vault, cache);
+
+      // Paste full self-hosted URL including /gitlab subpath and trailing /api/v4
+      const providers = pm.saveProvider({
+        host: `http://127.0.0.1:${port}/gitlab/api/v4/`,
+        type: 'gitlab',
+        token: 'glpat-selfhosted-secret'
+      });
+      assert.equal(providers.length, 1);
+      assert.equal(providers[0].host, '127.0.0.1');
+      assert.equal(providers[0].baseUrl, `http://127.0.0.1:${port}/gitlab`);
+      assert.equal(providers[0].hasToken, true);
+
+      // Instance test reuses stored vault token
+      const check = await pm.testProvider({ host: '127.0.0.1' });
+      assert.equal(check.ok, true);
+      assert.equal(check.authenticated, true);
+      assert.equal(check.username, 'dev');
+      assert.equal(check.version, '17.5.1');
+
+      // Public unauthenticated instance check
+      const pubAdapter = new GitLabAdapter({ baseUrl: `http://127.0.0.1:${port}/gitlab/api/v4`, repoSlug: '' });
+      const pubCheck = await pubAdapter.testInstance();
+      assert.equal(pubCheck.ok, true);
+      assert.equal(pubCheck.authenticated, false);
+
+      // Sync strips /gitlab prefix from remote slug and fetches nested subgroup project
+      const inspection = {
+        remotes: [{ name: 'origin', fetchUrl: `http://127.0.0.1:${port}/gitlab/group/sub/repo.git` }]
+      };
+      const synced = await pm.syncRepo('repo1', inspection);
+      assert.equal(synced.providerType, 'gitlab');
+      assert.equal(synced.repoSlug, 'group/sub/repo');
+      assert.equal(synced.mergeRequests.length, 1);
+      assert.equal(synced.mergeRequests[0].number, 12);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      server.close();
+    }
+  });
+
+  it('gives a clear error when self-hosted GitLab returns an HTML SSO page instead of JSON', async () => {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<!doctype html><html><body>Sign in</body></html>');
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    try {
+      const adapter = new GitLabAdapter({
+        baseUrl: `http://127.0.0.1:${server.address().port}`,
+        repoSlug: 'g/p',
+        token: 'custom-secret-token-xyz'
+      });
+      await assert.rejects(() => adapter.testConnection(), /HTML page instead of JSON/);
     } finally {
       server.close();
     }
