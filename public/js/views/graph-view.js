@@ -104,7 +104,7 @@ export async function renderGraphView(container, callbacks, {
       </div>
     </div>
 
-    <div class="graph-stage" id="gv-stage">
+    <div class="graph-stage ${orientation === 'horizontal' ? 'orientation-horizontal' : 'orientation-vertical'}" id="gv-stage">
       <canvas id="gv-canvas" class="graph-canvas" aria-label="Interactive Git commit graph"></canvas>
       <div class="graph-legend" id="gv-legend">
         <span class="legend-item"><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block"></span> Commit</span>
@@ -119,6 +119,7 @@ export async function renderGraphView(container, callbacks, {
     </div>
   `;
 
+  const stage = container.querySelector('#gv-stage');
   const canvas = container.querySelector('#gv-canvas');
   const minimapCanvas = container.querySelector('#gv-minimap');
   const hud = container.querySelector('#gv-hud');
@@ -266,6 +267,8 @@ export async function renderGraphView(container, callbacks, {
   });
 
   const updateToolbarActive = () => {
+    stage?.classList.toggle('orientation-horizontal', orientation === 'horizontal');
+    stage?.classList.toggle('orientation-vertical', orientation !== 'horizontal');
     container.querySelectorAll('[data-ori]').forEach(b => b.classList.toggle('active', b.dataset.ori === orientation));
     container.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('active', b.dataset.sort === sortMode));
     container.querySelectorAll('[data-sem]').forEach(b => b.classList.toggle('active', Number(b.dataset.sem) === semanticLevel));
@@ -278,6 +281,7 @@ export async function renderGraphView(container, callbacks, {
       orientation = btn.dataset.ori;
       updateToolbarActive();
       renderer.resetZoom();
+      requestAnimationFrame(() => renderer.resize());
       computeAndRender();
     });
   });

@@ -425,6 +425,18 @@
   overflow: hidden;
   backdrop-filter: blur(8px);
   z-index: 12;
+  transition: width var(--transition-med), height var(--transition-med), left var(--transition-med);
+}
+.graph-stage.orientation-horizontal .graph-minimap {
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  width: auto;
+  height: 86px;
+}
+.graph-stage.orientation-horizontal .graph-hud,
+.graph-stage.orientation-horizontal .graph-legend {
+  bottom: 108px;
 }
 .graph-minimap canvas {
   width: 100%;
