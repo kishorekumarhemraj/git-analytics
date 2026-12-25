@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meridian — Git Repository Evolution Explorer</title>
+  <meta name="description" content="Read-only interactive Git repository evolution explorer and historical intelligence workspace." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B1120'/%3E%3Cpath d='M9 24V8M9 16c4 0 5-6 9-6h5M9 16c4 0 5 6 9 6h5' stroke='%236366F1' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='8' r='3' fill='%2322C55E'/%3E%3Ccircle cx='9' cy='24' r='3' fill='%2306B6D4'/%3E%3Ccircle cx='23' cy='10' r='3' fill='%23A855F7'/%3E%3Ccircle cx='23' cy='22' r='3' fill='%23F59E0B'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top navigation bar -->
+    <header id="topbar" class="topbar" role="banner">
+      <div class="topbar-left">
+        <button id="sidebar-toggle" class="icon-btn" title="Toggle navigation ( [ )" aria-label="Toggle navigation sidebar" aria-expanded="true"></button>
+        <a href="#overview" class="brand" id="brand-link" aria-label="Meridian Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">Meridian</span>
+        </a>
+        <div class="topbar-divider"></div>
+        <button id="repo-selector-btn" class="repo-selector" aria-haspopup="dialog" title="Switch or open repository">
+          <span class="repo-selector-icon" id="repo-selector-icon"></span>
+          <span class="repo-selector-name" id="repo-selector-name">Select Repository</span>
+          <span class="repo-selector-chevron" id="repo-selector-chevron"></span>
+        </button>
+        <div id="current-branch-pill" class="branch-pill hidden" title="Current HEAD reference"></div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="global-search" id="global-search-wrap" role="search">
+          <span class="global-search-icon" id="global-search-icon"></span>
+          <input
+            id="global-search-input"
+            type="search"
+            class="global-search-input"
+            placeholder="Search commits, SHA, author:name, branch:, tag:, type:merge, file:, mr:..."
+            aria-label="Global repository search"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <kbd class="kbd-hint" title="Command Palette">⌘K</kbd>
+          <div id="global-search-results" class="search-dropdown hidden" role="listbox" aria-label="Search results"></div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="nav-history-group" role="group" aria-label="Navigation history">
+          <button id="nav-back-btn" class="icon-btn" title="Back (Alt+Left)" aria-label="Navigate back" disabled></button>
+          <button id="nav-forward-btn" class="icon-btn" title="Forward (Alt+Right)" aria-label="Navigate forward" disabled></button>
+        </div>
+        <button id="refresh-btn" class="icon-btn" title="Refresh repository index (R)" aria-label="Refresh repository index"></button>
+        <button id="theme-toggle-btn" class="icon-btn" title="Toggle dark/light theme (T)" aria-label="Toggle color theme"></button>
+        <button id="settings-top-btn" class="icon-btn" title="Settings" aria-label="Open settings"></button>
+        <div id="connection-status" class="status-pill" title="Read-only local mode">
+          <span class="status-dot"></span>
+          <span class="status-label">Local</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Indexing progress bar -->
+    <div id="index-progress-bar" class="index-progress hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+      <div class="index-progress-fill" id="index-progress-fill"></div>
+      <div class="index-progress-meta">
+        <span id="index-progress-text">Indexing repository…</span>
+        <button id="index-cancel-btn" class="btn-link">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Main workspace grid -->
+    <div class="workspace-body" id="workspace-body">
+      <!-- Collapsible left navigation -->
+      <nav id="sidebar" class="sidebar" aria-label="Primary navigation"></nav>
+
+      <!-- Central workspace -->
+      <main id="main-workspace" class="main-workspace" role="main" tabindex="-1">
+        <div id="breadcrumb-bar" class="breadcrumb-bar hidden" aria-label="Breadcrumb"></div>
+        <div id="view-container" class="view-container"></div>
+      </main>
+
+      <!-- Resizable right-side inspection panel -->
+      <aside id="inspector-panel" class="inspector-panel hidden" aria-label="Contextual inspector">
+        <div id="inspector-resizer" class="inspector-resizer" role="separator" aria-orientation="vertical" aria-label="Resize inspection panel"></div>
+        <div class="inspector-inner" id="inspector-inner"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal & Overlay Layer -->
+  <div id="modal-root" class="modal-root hidden" aria-modal="true" role="dialog"></div>
+  <div id="palette-root" class="palette-root hidden" role="dialog" aria-label="Command palette"></div>
+  <div id="context-menu-root" class="context-menu hidden" role="menu"></div>
+  <div id="tooltip-root" class="tooltip hidden" role="tooltip"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

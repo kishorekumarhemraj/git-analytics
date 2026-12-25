@@ -1,0 +1,26 @@
+{
+  "name": "meridian-git-explorer",
+  "version": "1.0.0",
+  "description": "Meridian — Read-only Git Repository Evolution Explorer and historical intelligence tool",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/*.test.js",
+    "demo": "node scripts/create-demo-repo.js",
+    "bench": "node scripts/benchmark.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT",
+  "keywords": [
+    "git",
+    "visualization",
+    "commit-graph",
+    "history",
+    "repository-explorer",
+    "dag"
+  ]
+}
