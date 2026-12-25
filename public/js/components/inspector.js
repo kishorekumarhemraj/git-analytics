@@ -7,6 +7,7 @@ import {
   formatDate,
   hashColor,
   initials,
+  isSafeExternalUrl,
   relativeTime,
   shortSha,
   toast
@@ -293,7 +294,7 @@ export function initInspector(callbacks) {
             ${d.mergeCommitSha ? `<span class="inspector-k">Merge Commit</span><span class="inspector-v"><button class="sha-chip" data-jump-sha="${escapeHtml(d.mergeCommitSha)}">${shortSha(d.mergeCommitSha, 10)}</button></span>` : ''}
           </div>
           ${d.description ? `<pre style="margin:0;white-space:pre-wrap;font-family:var(--font-sans);font-size:12px;background:var(--bg-elevated);padding:10px;border-radius:6px">${escapeHtml(d.description.slice(0, 1200))}</pre>` : ''}
-          ${d.url ? `<a class="btn btn-sm" href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer">${icon('external', 12)} Open on ${escapeHtml(d.provider)}</a>` : ''}
+          ${isSafeExternalUrl(d.url) ? `<a class="btn btn-sm" href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer">${icon('external', 12)} Open on ${escapeHtml(d.provider)}</a>` : ''}
         `, (el) => el.querySelectorAll('[data-jump-sha]').forEach(b => b.addEventListener('click', () => callbacks.onSelectCommit?.(b.dataset.jumpSha))));
         break;
       case 'contributor':

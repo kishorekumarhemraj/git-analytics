@@ -10,12 +10,12 @@ import {
   RS,
   US
 } from './git-parser.js';
-import { assertSafeGitRef, assertSafeRepoFilePath } from './security.js';
+import { assertSafeGitRef, assertSafeRepoFilePath, assertSafeSingleGitRef } from './security.js';
 
 const CONFIG_FILE_PATTERN = /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.toml|Cargo\.lock|go\.mod|go\.sum|pyproject\.toml|requirements.*\.txt|Gemfile|Gemfile\.lock|composer\.json|pom\.xml|build\.gradle|\.env\.example|Dockerfile|docker-compose\.ya?ml|tsconfig\.json|\.github\/workflows\/.*|\.gitlab-ci\.yml)$/i;
 
 export function classifyBranch(name, categories) {
-  const short = name.replace(/^[^/]+\//, (prefix) => prefix);
+  const short = name.includes('/') ? name.slice(name.indexOf('/') + 1) : name;
   const candidate = name.replace(/^origin\//, '').replace(/^upstream\//, '');
   for (const cat of categories) {
     try {
@@ -81,8 +81,11 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
       const month = c.commitDate.slice(0, 7);
       monthlyBuckets.set(month, (monthlyBuckets.get(month) || 0) + 1);
     }
-    // Heatmap (YYYY-MM-DD, last 365 days relative to latest commit)
-    if (c.commitDate && c.commitDate.length >= 10) {
+    // Heatmap (YYYY-MM-DD in UTC, consistent with the 52-week window keys below)
+    if (c.commitTime > 0) {
+      const day = new Date(c.commitTime * 1000).toISOString().slice(0, 10);
+      dailyHeatmap.set(day, (dailyHeatmap.get(day) || 0) + 1);
+    } else if (c.commitDate && c.commitDate.length >= 10) {
       const day = c.commitDate.slice(0, 10);
       dailyHeatmap.set(day, (dailyHeatmap.get(day) || 0) + 1);
     }
@@ -114,7 +117,9 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
   });
 
   // Heatmap window (last 52 weeks ending at latest commit or today)
-  const endDate = latestCommit?.commitDate ? new Date(latestCommit.commitDate) : new Date();
+  const endDate = latestCommit?.commitTime > 0
+    ? new Date(latestCommit.commitTime * 1000)
+    : (latestCommit?.commitDate ? new Date(latestCommit.commitDate) : new Date());
   const heatmap = [];
   for (let d = 363; d >= 0; d--) {
     const dt = new Date(endDate.getTime() - d * 86400000);
@@ -314,8 +319,8 @@ export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, br
 
     if (resolvedBase && br.name !== resolvedBase) {
       try {
-        const safeBase = assertSafeGitRef(resolvedBase, 'base ref');
-        const safeTarget = assertSafeGitRef(br.fullName, 'branch');
+        const safeBase = assertSafeSingleGitRef(resolvedBase, 'base ref');
+        const safeTarget = assertSafeSingleGitRef(br.fullName, 'branch');
         const [abRes, mbRes] = await Promise.all([
           git.exec(repoPath, ['rev-list', '--left-right', '--count', `${safeBase}...${safeTarget}`], { allowNonZero: true }),
           git.exec(repoPath, ['merge-base', safeBase, safeTarget], { allowNonZero: true })
@@ -389,8 +394,8 @@ export async function compareRefs(repoPath, refA, refB, {
   includeDiff = false,
   maxCommits = 500
 } = {}) {
-  const safeA = assertSafeGitRef(refA, 'from ref');
-  const safeB = assertSafeGitRef(refB, 'to ref');
+  const safeA = assertSafeSingleGitRef(refA, 'from ref');
+  const safeB = assertSafeSingleGitRef(refB, 'to ref');
 
   const [shaARes, shaBRes, mbRes] = await Promise.all([
     git.exec(repoPath, ['rev-parse', '--verify', `${safeA}^{commit}`]),

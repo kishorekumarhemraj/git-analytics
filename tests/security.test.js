@@ -7,8 +7,10 @@ import { GitExecutor } from '../server/git-executor.js';
 import {
   assertPathAuthorized,
   assertSafeGitRef,
+  assertSafeHttpUrl,
   assertSafeRemoteUrl,
   assertSafeRepoFilePath,
+  assertSafeSingleGitRef,
   isAllowedOrigin,
   isLoopbackHostHeader,
   redactSecrets,
@@ -44,6 +46,12 @@ describe('security & read-only enforcement', () => {
     assert.throws(() => assertSafeGitRef('--upload-pack=sh'));
     assert.throws(() => assertSafeGitRef('main\nrm'));
     assert.equal(assertSafeGitRef('feature/my-branch_1.0'), 'feature/my-branch_1.0');
+    assert.throws(() => assertSafeSingleGitRef('main..develop'));
+    assert.equal(assertSafeSingleGitRef('release/v1.0'), 'release/v1.0');
+
+    assert.throws(() => assertSafeHttpUrl('javascript:alert(1)'));
+    assert.throws(() => assertSafeHttpUrl('file:///etc/passwd'));
+    assert.equal(assertSafeHttpUrl('https://api.github.com/'), 'https://api.github.com');
 
     assert.throws(() => assertSafeRepoFilePath('../../etc/passwd'));
     assert.throws(() => assertSafeRepoFilePath('/etc/passwd'));

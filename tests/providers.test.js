@@ -36,10 +36,16 @@ describe('provider adapters (mocked local HTTP)', () => {
       const adapter = new GitHubAdapter({ baseUrl: `http://127.0.0.1:${server.address().port}`, repoSlug: 'o/r', token: 'ghp_testtoken_12345' });
       const info = await adapter.testConnection();
       assert.equal(info.fullName, 'o/r');
-      const mrs = await adapter.fetchMergeRequests({ maxPages: 1 });
+      const mrs = await adapter.fetchMergeRequests({ maxPages: 1, includeStatus: true });
       assert.equal(mrs.length, 1);
       assert.equal(mrs[0].state, 'merged');
       assert.equal(mrs[0].pipelineStatus, 'success');
+      // Default fetch skips N+1 status calls
+      const mrsFast = await adapter.fetchMergeRequests({ maxPages: 1 });
+      assert.equal(mrsFast[0].pipelineStatus, null);
+      // Reject malformed owner/repo slug
+      const badAdapter = new GitHubAdapter({ baseUrl: `http://127.0.0.1:${server.address().port}`, repoSlug: 'o/r/extra' });
+      await assert.rejects(() => badAdapter.testConnection(), /Invalid GitHub repository slug/);
       const rels = await adapter.fetchReleases();
       assert.equal(rels[0].tagName, 'v1.0.0');
     } finally {

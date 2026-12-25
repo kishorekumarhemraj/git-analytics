@@ -40,8 +40,16 @@ export class GitHubAdapter extends BaseProviderAdapter {
     return res.json();
   }
 
+  _encodedRepoPath() {
+    const parts = String(this.repoSlug || '').split('/').filter(Boolean);
+    if (parts.length !== 2) {
+      throw new Error(`Invalid GitHub repository slug "${this.repoSlug}" (expected owner/repo)`);
+    }
+    return `${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
+  }
+
   async testConnection({ signal = null } = {}) {
-    const data = await this._getJson(`/repos/${this.repoSlug}`, { signal });
+    const data = await this._getJson(`/repos/${this._encodedRepoPath()}`, { signal });
     return {
       ok: true,
       fullName: data.full_name,
@@ -51,20 +59,23 @@ export class GitHubAdapter extends BaseProviderAdapter {
     };
   }
 
-  async fetchMergeRequests({ perPage = 50, maxPages = 2, signal = null } = {}) {
+  async fetchMergeRequests({ perPage = 50, maxPages = 2, includeStatus = false, statusLimit = 10, signal = null } = {}) {
     const prs = [];
+    const repoPath = this._encodedRepoPath();
+    let statusFetched = 0;
     for (let page = 1; page <= maxPages; page++) {
       const list = await this._getJson(
-        `/repos/${this.repoSlug}/pulls?state=all&sort=updated&direction=desc&per_page=${perPage}&page=${page}`,
+        `/repos/${repoPath}/pulls?state=all&sort=updated&direction=desc&per_page=${perPage}&page=${page}`,
         { signal }
       );
       if (!Array.isArray(list) || list.length === 0) break;
       for (const pr of list) {
         const state = pr.merged_at ? 'merged' : pr.state === 'open' ? 'open' : 'closed';
         let pipelineStatus = null;
-        if (pr.head?.sha) {
+        if (includeStatus && statusFetched < statusLimit && pr.head?.sha) {
+          statusFetched++;
           try {
-            const status = await this._getJson(`/repos/${this.repoSlug}/commits/${pr.head.sha}/status`, { signal });
+            const status = await this._getJson(`/repos/${repoPath}/commits/${encodeURIComponent(pr.head.sha)}/status`, { signal });
             if (status?.state === 'success') pipelineStatus = 'success';
             else if (status?.state === 'failure' || status?.state === 'error') pipelineStatus = 'failed';
             else if (status?.state === 'pending') pipelineStatus = 'pending';
@@ -99,7 +110,7 @@ export class GitHubAdapter extends BaseProviderAdapter {
   }
 
   async fetchReleases({ perPage = 40, signal = null } = {}) {
-    const list = await this._getJson(`/repos/${this.repoSlug}/releases?per_page=${perPage}`, { signal });
+    const list = await this._getJson(`/repos/${this._encodedRepoPath()}/releases?per_page=${perPage}`, { signal });
     if (!Array.isArray(list)) return [];
     return list.map(r => ({
       provider: 'github',

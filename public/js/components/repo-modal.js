@@ -18,13 +18,16 @@ export function openRepoModal(onSelectRepo) {
   let discovered = [];
   let discoverError = '';
 
+  const onBackdropClick = (e) => { if (e.target === root) close(); };
   const close = () => {
     root.classList.add('hidden');
     root.innerHTML = '';
+    root.removeEventListener('click', onBackdropClick);
     document.removeEventListener('keydown', onKey);
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
+  root.addEventListener('click', onBackdropClick);
 
   const render = () => {
     const repos = store.state.repos || [];
@@ -257,6 +260,5 @@ export function openRepoModal(onSelectRepo) {
     });
   };
 
-  root.addEventListener('click', (e) => { if (e.target === root) close(); }, { once: false });
   render();
 }

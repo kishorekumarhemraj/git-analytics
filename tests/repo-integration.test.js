@@ -50,9 +50,10 @@ describe('repository integration (all Git shapes)', () => {
       // Unicode commit & file present
       assert.ok(idx.commits.some(c => c.subject.includes('中文')));
 
-      // Branches & ahead/behind comparison
+      // Branches & ahead/behind comparison + remote-prefix category classification
       const br = await analyzeBranches(idx, repoDir, { branchCategories: mgr.getBranchCategories() });
       assert.ok(br.branches.some(b => b.name === 'feature/streaming-grpc' && b.ahead >= 1));
+      assert.ok(br.branches.some(b => b.name === 'feature/streaming-grpc' && b.category.id === 'feature'));
 
       // Release comparison v1.0.0 -> v2.0.0
       const cmp = await compareRefs(repoDir, 'v1.0.0', 'v2.0.0', { includePatchEquivalence: true });

@@ -181,13 +181,6 @@ export class RepoIndexer extends EventEmitter {
         if (exists.exitCode === 0 && inspection.commitCount >= prevCached.commits.length) {
           const prevSet = new Set(prevCached.commits.map(c => c.sha));
           const newOnes = [];
-          const args = [
-            'log', '--all', '--topo-order',
-            useMailmap ? '--use-mailmap' : '--no-use-mailmap',
-            `--format=${COMMIT_INDEX_FORMAT}`,
-            `--not`
-          ];
-          // Limit --not to a single known tip if single-branch, or stream with stop condition
           const deltaArgs = [
             'log', '--all', '--date-order',
             useMailmap ? '--use-mailmap' : '--no-use-mailmap',
@@ -208,7 +201,6 @@ export class RepoIndexer extends EventEmitter {
               }
             }
           }
-          void args;
         }
       } catch {
         incrementalUsed = false;

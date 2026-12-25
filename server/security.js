@@ -35,6 +35,36 @@ export function assertSafeGitRef(ref, label = 'reference') {
 }
 
 /**
+ * Validates a single Git ref/revision (disallows `..` range syntax).
+ */
+export function assertSafeSingleGitRef(ref, label = 'reference') {
+  assertSafeGitRef(ref, label);
+  if (ref.includes('..')) {
+    throw new SecurityError(`Unsafe ${label}: range syntax is not allowed`);
+  }
+  return ref;
+}
+
+/**
+ * Validates an HTTP/HTTPS URL (used for provider API base URLs).
+ */
+export function assertSafeHttpUrl(url, label = 'URL') {
+  if (typeof url !== 'string' || url.trim().length === 0) {
+    throw new SecurityError(`Invalid ${label}`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    throw new SecurityError(`Malformed ${label}`);
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new SecurityError(`Unsupported ${label} protocol: ${parsed.protocol}`);
+  }
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+/**
  * Validates a repo-relative file path (prevents absolute paths, NUL bytes, and parent traversal).
  */
 export function assertSafeRepoFilePath(filePath) {

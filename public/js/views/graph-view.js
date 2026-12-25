@@ -14,8 +14,11 @@ import { copyToClipboard, escapeHtml, formatDate, formatNumber, shortSha, toast 
 let activeRenderer = null;
 let activeWorker = null;
 let activeResizeObs = null;
+let activeListenersAbort = null;
 
 export function destroyGraphView() {
+  activeListenersAbort?.abort();
+  activeListenersAbort = null;
   activeResizeObs?.disconnect();
   activeResizeObs = null;
   activeRenderer?.destroy();
@@ -366,6 +369,8 @@ export async function renderGraphView(container, callbacks, {
   });
 
   // Canvas pointer interactions (pan, zoom, hover tooltip, click select, right-click context menu)
+  activeListenersAbort = new AbortController();
+  const winSig = { signal: activeListenersAbort.signal };
   const tooltip = document.getElementById('tooltip-root');
   let isDown = false;
   let moved = false;
@@ -384,7 +389,7 @@ export async function renderGraphView(container, callbacks, {
   window.addEventListener('mouseup', () => {
     isDown = false;
     canvas.classList.remove('panning');
-  });
+  }, winSig);
 
   canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -494,8 +499,8 @@ export async function renderGraphView(container, callbacks, {
     renderer.jumpFromMinimap(nx, ny);
   };
   minimapCanvas.addEventListener('mousedown', (e) => { miniDragging = true; jumpMini(e); });
-  window.addEventListener('mousemove', (e) => { if (miniDragging) jumpMini(e); });
-  window.addEventListener('mouseup', () => { miniDragging = false; });
+  window.addEventListener('mousemove', (e) => { if (miniDragging) jumpMini(e); }, winSig);
+  window.addEventListener('mouseup', () => { miniDragging = false; }, winSig);
 
   // Responsive ResizeObserver
   activeResizeObs = new ResizeObserver(() => renderer.resize());

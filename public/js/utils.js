@@ -123,10 +123,21 @@ export async function copyToClipboard(text) {
 }
 
 /**
+ * Validates that an external link uses http:// or https:// (blocks javascript:/data:).
+ */
+export function isSafeExternalUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Lightweight, safe syntax highlighter producing escaped HTML spans.
  */
-const KEYWORDS = /\b(const|let|var|function|return|import|export|from|default|class|extends|new|async|await|try|catch|finally|throw|if|else|switch|case|break|continue|for|while|of|in|true|false|null|undefined|def|elif|pass|with|as|lambda|yield|pub|fn|struct|enum|impl|match|type|interface|package|func|go|defer|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|JOIN)\b/g;
-
 export function highlightCode(rawLine, filePath = '') {
   if (rawLine === null || rawLine === undefined) return '';
   const line = String(rawLine);
@@ -135,7 +146,6 @@ export function highlightCode(rawLine, filePath = '') {
 
   // Single-pass tokenizer avoids re-matching inside emitted HTML tags
   const tokenRe = /(\/\/.*$|#.*$|--\s.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b(?:const|let|var|function|return|import|export|from|default|class|extends|new|async|await|try|catch|finally|throw|if|else|switch|case|break|continue|for|while|of|in|true|false|null|undefined|def|elif|pass|with|as|lambda|yield|pub|fn|struct|enum|impl|match|type|interface|package|func|go|defer)\b)/g;
-  void KEYWORDS;
 
   let out = '';
   let last = 0;

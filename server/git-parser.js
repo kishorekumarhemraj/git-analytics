@@ -266,7 +266,7 @@ export function parseNumstatZ(output) {
   const tokens = output.split(NUL);
   let i = 0;
   while (i < tokens.length) {
-    const tok = tokens[i++];
+    const tok = tokens[i++]?.replace(/^[\r\n]+/, '');
     if (!tok) continue;
     const m = tok.match(/^(\d+|-)\t(\d+|-)\t(.*)$/);
     if (!m) continue;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   APP_NAME,
   APP_VERSION,
@@ -27,7 +28,6 @@ import {
 } from './exports.js';
 import { git } from './git-executor.js';
 import {
-  COMMIT_LOG_FORMAT,
   parseLsTreeZ,
   parseNumstatZ,
   parseUnifiedDiff,
@@ -39,8 +39,8 @@ import { ProviderManager } from './providers/provider-manager.js';
 import { RepoManager } from './repo-manager.js';
 import { executeSearch } from './search-engine.js';
 import {
-  assertSafeGitRef,
   assertSafeRepoFilePath,
+  assertSafeSingleGitRef,
   ensureAppDataDirs,
   generateSessionToken,
   isAllowedOrigin,
@@ -111,12 +111,11 @@ function setSecurityHeaders(res, port) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:${port} http://localhost:${port}; frame-ancestors 'none';`
+    `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:${port} http://localhost:${port}; frame-ancestors 'none';`
   );
 }
 
-export async function createMeridianServer({ port = PORT, host = HOST, dataDirOverride = null } = {}) {
-  void dataDirOverride;
+export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
   ensureAppDataDirs();
 
   const cache = new RepositoryCache();
@@ -168,7 +167,12 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
       return sendJson(res, 400, { error: 'Malformed URL' });
     }
 
-    const pathname = decodeURIComponent(url.pathname);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      return sendJson(res, 400, { error: 'Malformed URL encoding' });
+    }
     const method = req.method || 'GET';
 
     // Handle CORS preflight strictly for loopback
@@ -533,7 +537,7 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
           if (method === 'GET' && sub === 'tree') {
             const repo = repoManager.getRepo(repoId);
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
-            const ref = assertSafeGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
+            const ref = assertSafeSingleGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
             const dirPath = url.searchParams.get('path') ? assertSafeRepoFilePath(url.searchParams.get('path')) : '';
             const target = dirPath ? `${ref}:${dirPath}` : ref;
             const resTree = await git.exec(repo.path, ['ls-tree', '-l', '-z', target], { allowNonZero: true });
@@ -551,7 +555,7 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
           if (method === 'GET' && sub === 'files') {
             const repo = repoManager.getRepo(repoId);
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
-            const ref = assertSafeGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
+            const ref = assertSafeSingleGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
             const resFiles = await git.exec(repo.path, ['ls-tree', '-r', '--name-only', '-z', ref], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
             const files = resFiles.exitCode === 0 ? resFiles.stdout.split('\0').filter(Boolean) : [];
             return sendJson(res, 200, { ref, count: files.length, files: files.slice(0, 5000) });
@@ -561,7 +565,7 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
           if (method === 'GET' && sub === 'file-content') {
             const repo = repoManager.getRepo(repoId);
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
-            const ref = assertSafeGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
+            const ref = assertSafeSingleGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
             const filePath = assertSafeRepoFilePath(url.searchParams.get('path') || '');
             if (!filePath) return sendJson(res, 400, { error: 'File path required' });
             const sizeRes = await git.exec(repo.path, ['cat-file', '-s', `${ref}:${filePath}`], { allowNonZero: true });
@@ -588,24 +592,17 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
             const filePath = assertSafeRepoFilePath(url.searchParams.get('path') || '');
             if (!filePath) return sendJson(res, 400, { error: 'File path required' });
-            const ref = assertSafeGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
-            const logRes = await git.exec(repo.path, [
-              'log', '--follow', '-n', '200', '--use-mailmap',
-              `--format=${RS}${COMMIT_LOG_FORMAT}`,
-              '--numstat', '-z', '-M',
-              ref, '--', filePath
-            ], { allowNonZero: true, maxBuffer: 24 * 1024 * 1024 });
+            const ref = assertSafeSingleGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
 
-            if (logRes.exitCode !== 0) {
-              return sendJson(res, 200, { path: filePath, ref, commits: [], renameNote: 'Rename detection is heuristic (--follow).' });
-            }
-
-            // Use a second reliable pass for exact numstat + rename paths per commit
             const metaRes = await git.exec(repo.path, [
               'log', '--follow', '-n', '150', '--use-mailmap', '--name-status', '-M',
               `--format=${RS}%H${US}%aN${US}%aE${US}%aI${US}%ct${US}%s`,
               ref, '--', filePath
             ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
+
+            if (metaRes.exitCode !== 0) {
+              return sendJson(res, 200, { path: filePath, ref, commits: [], churn: [], renamesDetected: false, renameNote: 'Git rename detection (git log --follow -M) is heuristic based on content similarity.', contributors: [] });
+            }
 
             const commits = [];
             let renamesDetected = false;
@@ -617,13 +614,13 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
               const f = lines[0].split(US);
               if (f.length < 6) continue;
               const sha = f[0];
-              const statusLine = lines.slice(1).join(' ');
+              const statusLine = lines[1] || '';
               const isRename = /^R\d*/.test(statusLine);
               if (isRename) renamesDetected = true;
               let oldPath = null;
               let curPath = filePath;
               if (isRename) {
-                const parts = lines[1].split('\t');
+                const parts = statusLine.split('\t');
                 oldPath = parts[1] || null;
                 curPath = parts[2] || filePath;
               }
@@ -634,32 +631,37 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
                 authorDate: f[3],
                 commitTime: Number(f[4]) || 0,
                 subject: f[5],
-                status: isRename ? 'renamed' : (lines[1]?.startsWith('A') ? 'added' : lines[1]?.startsWith('D') ? 'deleted' : 'modified'),
+                status: isRename ? 'renamed' : (statusLine.startsWith('A') ? 'added' : statusLine.startsWith('D') ? 'deleted' : 'modified'),
                 oldPath,
                 filePathAtCommit: curPath
               });
             }
 
-            // Fetch line churn stats per file cleanly using numstat for top 60 commits
+            // Fetch line churn stats per file reliably using NUL-delimited numstat (-z)
             let runningChurn = [];
             if (commits.length > 0) {
               const churnRes = await git.exec(repo.path, [
-                'log', '--follow', '-n', '60', '--numstat', '-M',
-                `--format=${RS}%H`,
+                'log', '--follow', '-n', '60', '--numstat', '-z', '-M',
+                `--format=${RS}%H%x00`,
                 ref, '--', filePath
-              ], { allowNonZero: true });
+              ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
               const statBySha = new Map();
-              for (const b of churnRes.stdout.split(RS)) {
-                const ls = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                if (ls.length < 2) continue;
-                const sha = ls[0];
-                const m = ls[1].match(/^(\d+|-)\t(\d+|-)\t/);
-                if (m) {
-                  statBySha.set(sha, {
-                    additions: m[1] === '-' ? 0 : Number(m[1]),
-                    deletions: m[2] === '-' ? 0 : Number(m[2]),
-                    binary: m[1] === '-'
-                  });
+              if (churnRes.exitCode === 0) {
+                for (const b of churnRes.stdout.split(RS)) {
+                  if (!b) continue;
+                  const nulIdx = b.indexOf('\0');
+                  if (nulIdx === -1) continue;
+                  const sha = b.slice(0, nulIdx).trim();
+                  const parsed = parseNumstatZ(b.slice(nulIdx + 1).replace(/^[\r\n]+/, ''));
+                  if (sha && parsed.length > 0) {
+                    const addSum = parsed.reduce((s, x) => s + x.additions, 0);
+                    const delSum = parsed.reduce((s, x) => s + x.deletions, 0);
+                    statBySha.set(sha, {
+                      additions: addSum,
+                      deletions: delSum,
+                      binary: parsed.every(x => x.binary)
+                    });
+                  }
                 }
               }
               for (const c of commits) {
@@ -698,8 +700,8 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
           if (method === 'GET' && sub === 'file-diff') {
             const repo = repoManager.getRepo(repoId);
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
-            const fromRef = assertSafeGitRef(url.searchParams.get('from') || 'HEAD~1', 'from ref');
-            const toRef = assertSafeGitRef(url.searchParams.get('to') || 'HEAD', 'to ref');
+            const fromRef = assertSafeSingleGitRef(url.searchParams.get('from') || 'HEAD~1', 'from ref');
+            const toRef = assertSafeSingleGitRef(url.searchParams.get('to') || 'HEAD', 'to ref');
             const filePath = assertSafeRepoFilePath(url.searchParams.get('path') || '');
             const args = ['diff', '-M', '--unified=4', fromRef, toRef];
             if (filePath) args.push('--', filePath);
@@ -711,7 +713,7 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
           // Time Machine snapshot at a commit
           if (method === 'GET' && sub === 'time-machine') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
-            const sha = assertSafeGitRef(url.searchParams.get('sha') || indexEntry.inspection.headSha || 'HEAD', 'commit');
+            const sha = assertSafeSingleGitRef(url.searchParams.get('sha') || indexEntry.inspection.headSha || 'HEAD', 'commit');
             const [treeRes, reachableRes] = await Promise.all([
               git.exec(repo.path, ['ls-tree', '-l', '-z', sha], { allowNonZero: true }),
               git.exec(repo.path, ['rev-list', '-n', '500', sha], { allowNonZero: true })
@@ -804,16 +806,14 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
             const providerData = providerManager.getCachedData(repoId);
             const comparison = await compareRefs(repo.path, fromRef, toRef, { providerData });
             const md = exportReleaseComparisonMarkdown({ repo, comparison });
+            const safeFilename = (s) => String(s || '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
             res.writeHead(200, {
               'Content-Type': 'text/markdown; charset=utf-8',
-              'Content-Disposition': `attachment; filename="${repo.name.replace(/[^a-zA-Z0-9._-]/g, '_')}-${fromRef}-to-${toRef}.md"`,
+              'Content-Disposition': `attachment; filename="${safeFilename(repo.name)}-${safeFilename(fromRef)}-to-${safeFilename(toRef)}.md"`,
               'Cache-Control': 'no-store'
             });
             return res.end(md);
           }
-
-          // Ignore unused helper reference warning
-          void parseNumstatZ;
         }
 
         return sendJson(res, 404, { error: `Unknown API route: ${method} ${pathname}` });
@@ -832,8 +832,12 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
       return sendJson(res, 403, { error: 'Forbidden' });
     }
     let filePath = resolved;
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      // SPA fallback for index
+    const exists = fs.existsSync(filePath) && !fs.statSync(filePath).isDirectory();
+    if (!exists) {
+      if (path.extname(rel)) {
+        return sendJson(res, 404, { error: 'Asset not found' });
+      }
+      // SPA fallback only for extension-less routes
       filePath = path.join(PUBLIC_DIR, 'index.html');
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -842,7 +846,12 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
       'Content-Type': mime,
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
     });
-    fs.createReadStream(filePath).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) sendJson(res, 500, { error: 'Failed to read static asset' });
+      else res.destroy();
+    });
+    stream.pipe(res);
   });
 
   await new Promise((resolve, reject) => {
@@ -866,8 +875,8 @@ export async function createMeridianServer({ port = PORT, host = HOST, dataDirOv
   };
 }
 
-// Direct CLI entrypoint
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+// Direct CLI entrypoint (cross-platform including Windows paths)
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   createMeridianServer().then(({ host, port, cache }) => {
     console.log(`\n  ${APP_NAME} v${APP_VERSION} — Git Repository Evolution Explorer`);

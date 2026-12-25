@@ -76,7 +76,7 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
             <button class="btn btn-sm" id="tm-next-sig" title="Next milestone (tag/merge)">Next Event ${icon('chevronRight', 13)}</button>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
-            <span class="card-subtitle">Step ${idx + 1} / ${commits.length}</span>
+            <span class="card-subtitle" id="tm-step-label">Step ${idx + 1} / ${commits.length}</span>
             <select class="select select-sm" id="tm-speed" aria-label="Playback speed">
               <option value="2200">0.5× speed</option>
               <option value="1400" selected>1× speed</option>
@@ -146,6 +146,8 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
     container.querySelector('#tm-sha').textContent = shortSha(c.sha, 8);
     container.querySelector('#tm-subject').textContent = c.subject;
     container.querySelector('#tm-date').textContent = `${c.authorName} · ${formatDate(c.commitDate, true)}`;
+    const stepEl = container.querySelector('#tm-step-label');
+    if (stepEl) stepEl.textContent = `Step ${idx + 1} / ${commits.length}`;
     container.querySelector('#tm-crumb').textContent = currentPath ? `/${currentPath}` : '/';
     upBtn.style.display = currentPath ? 'inline-flex' : 'none';
 

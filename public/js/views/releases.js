@@ -28,15 +28,20 @@ export async function renderReleasesView(container, callbacks) {
   let fromTag = tags.length >= 2 ? tags[1].name : (tags[0]?.name || '');
   let toTag = tags[0]?.name || '';
   let comparison = null;
+  let compareSeq = 0;
 
   const runCompare = async () => {
     if (!fromTag || !toTag || fromTag === toTag) return;
+    const reqId = ++compareSeq;
     const slot = container.querySelector('#rel-compare-slot');
     if (slot) slot.innerHTML = `<div class="skeleton" style="height:180px"></div>`;
     try {
-      comparison = await api.get(`/api/repos/${repo.id}/compare?from=${encodeURIComponent(fromTag)}&to=${encodeURIComponent(toTag)}`);
+      const next = await api.get(`/api/repos/${repo.id}/compare?from=${encodeURIComponent(fromTag)}&to=${encodeURIComponent(toTag)}`);
+      if (reqId !== compareSeq) return; // Stale response guard
+      comparison = next;
       renderComparison();
     } catch (err) {
+      if (reqId !== compareSeq) return;
       toast(err.message, 'error');
     }
   };

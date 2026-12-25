@@ -1,19 +1,20 @@
 import { icon } from '../icons.js';
-import { copyToClipboard, escapeHtml, highlightCode, toast } from '../utils.js';
+import { copyToClipboard, debounce, escapeHtml, highlightCode, toast } from '../utils.js';
 
 /**
  * Interactive Side-by-Side & Unified Diff Viewer with:
  * - Syntax highlighting
  * - Line numbers
  * - Addition / deletion indicators
- * - Search filter within diff
+ * - Debounced search filter within diff
  * - Copy diff button
- * - Expandable/collapsible files & binary/rename badges
+ * - Collapsible files & binary/rename badges
  */
 
 export function mountDiffViewer(container, files = [], { initialMode = 'split', title = 'Changes' } = {}) {
   let mode = initialMode;
   let searchQuery = '';
+  const collapsedFiles = new Set();
 
   const render = () => {
     if (!files || files.length === 0) {
@@ -26,13 +27,16 @@ export function mountDiffViewer(container, files = [], { initialMode = 'split', 
 
     const filesHtml = files.map((file, idx) => {
       const displayPath = file.newPath || file.oldPath || `file-${idx}`;
+      const isCollapsed = collapsedFiles.has(idx);
       const statusBadge = file.status === 'added' ? `<span class="badge badge-green">Added</span>`
         : file.status === 'deleted' ? `<span class="badge badge-red">Deleted</span>`
           : file.status === 'renamed' ? `<span class="badge badge-amber">Renamed${file.similarity ? ` ${file.similarity}%` : ''}</span>`
             : `<span class="badge badge-neutral">Modified</span>`;
 
       let bodyHtml = '';
-      if (file.binary) {
+      if (isCollapsed) {
+        bodyHtml = '';
+      } else if (file.binary) {
         bodyHtml = `<div style="padding:14px;color:var(--text-muted);font-family:var(--font-sans)">Binary file changed (text diff unavailable).</div>`;
       } else if (!file.hunks || file.hunks.length === 0) {
         bodyHtml = `<div style="padding:12px;color:var(--text-muted);font-family:var(--font-sans)">No hunk lines (mode change or empty rename).</div>`;
@@ -103,8 +107,9 @@ export function mountDiffViewer(container, files = [], { initialMode = 'split', 
 
       return `
         <div class="diff-file" data-file-idx="${idx}">
-          <div class="diff-file-header">
+          <div class="diff-file-header" data-toggle-file="${idx}" style="cursor:pointer" title="Click to ${isCollapsed ? 'expand' : 'collapse'} file diff">
             <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span style="display:inline-flex;color:var(--text-muted)">${icon(isCollapsed ? 'chevronRight' : 'chevronDown', 13)}</span>
               ${statusBadge}
               <span class="mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${
                 file.status === 'renamed' && file.oldPath
@@ -118,7 +123,7 @@ export function mountDiffViewer(container, files = [], { initialMode = 'split', 
               <button class="icon-btn" data-copy-file="${idx}" title="Copy file diff" style="width:24px;height:24px">${icon('copy', 13)}</button>
             </div>
           </div>
-          <div class="diff-scroll">${bodyHtml}</div>
+          ${isCollapsed ? '' : `<div class="diff-scroll">${bodyHtml}</div>`}
         </div>
       `;
     }).join('');
@@ -151,17 +156,31 @@ export function mountDiffViewer(container, files = [], { initialMode = 'split', 
       });
     });
 
-    const searchInput = container.querySelector('[data-diff-search]');
-    searchInput?.addEventListener('input', (e) => {
-      searchQuery = e.target.value;
-      const pos = e.target.selectionStart;
+    container.querySelectorAll('[data-toggle-file]').forEach(hdr => {
+      hdr.addEventListener('click', (e) => {
+        if (e.target.closest('[data-copy-file]')) return;
+        const idx = Number(hdr.dataset.toggleFile);
+        if (collapsedFiles.has(idx)) collapsedFiles.delete(idx);
+        else collapsedFiles.add(idx);
+        render();
+      });
+    });
+
+    const applySearch = debounce((val, pos) => {
+      searchQuery = val;
       render();
       const refocused = container.querySelector('[data-diff-search]');
       if (refocused) { refocused.focus(); refocused.setSelectionRange(pos, pos); }
+    }, 160);
+
+    const searchInput = container.querySelector('[data-diff-search]');
+    searchInput?.addEventListener('input', (e) => {
+      applySearch(e.target.value, e.target.selectionStart);
     });
 
     container.querySelectorAll('[data-copy-file]').forEach(btn => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
         const f = files[Number(btn.dataset.copyFile)];
         const text = (f?.hunks || []).map(h =>
           [h.header, ...h.lines.map(l => `${l.type === 'add' ? '+' : l.type === 'del' ? '-' : ' '}${l.content}`)].join('\n')

@@ -1,5 +1,6 @@
 import { GitHubAdapter } from './github-adapter.js';
 import { GitLabAdapter } from './gitlab-adapter.js';
+import { assertSafeHttpUrl } from '../security.js';
 
 /**
  * Parses a Git remote URL (HTTPS, SSH, SCP-style) into { host, slug, inferredType }.
@@ -68,9 +69,10 @@ export class ProviderManager {
     const defaultBase = type === 'gitlab'
       ? (cleanHost === 'gitlab.com' ? 'https://gitlab.com' : `https://${cleanHost}`)
       : (cleanHost === 'github.com' ? 'https://api.github.com' : `https://${cleanHost}/api/v3`);
+    const safeBase = assertSafeHttpUrl(baseUrl || defaultBase, 'provider base URL');
     this.repoManager.setProviderConfig(cleanHost, {
       type: type === 'gitlab' ? 'gitlab' : 'github',
-      baseUrl: (baseUrl || defaultBase).replace(/\/+$/, ''),
+      baseUrl: safeBase,
       label: label || cleanHost
     });
     if (token !== undefined) {
@@ -133,7 +135,7 @@ export class ProviderManager {
     const adapter = this._buildAdapter(detected);
     const info = await adapter.testConnection({ signal });
     const [mergeRequests, releases] = await Promise.all([
-      adapter.fetchMergeRequests({ signal }),
+      adapter.fetchMergeRequests({ signal, includeStatus: Boolean(this.vault.get(this._vaultKeyForHost(detected.host))) }),
       adapter.fetchReleases({ signal })
     ]);
     const payload = {

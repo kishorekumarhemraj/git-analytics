@@ -32,12 +32,15 @@ const NAV_ITEMS = [
 
 let graphControls = null;
 
-function applyTheme(theme) {
+function applyTheme(theme, { persistRemote = false } = {}) {
   document.documentElement.setAttribute('data-theme', theme);
   store.set({ theme });
   const btn = document.getElementById('theme-toggle-btn');
   if (btn) btn.innerHTML = icon(theme === 'dark' ? 'sun' : 'moon', 16);
   graphControls?.refreshTheme?.();
+  if (persistRemote) {
+    api.patch('/api/preferences', { theme }).catch(() => {});
+  }
 }
 
 function renderSidebar() {
@@ -153,7 +156,7 @@ const callbacks = {
     }
   },
   onClearLineage: () => graphControls?.clearLineage?.(),
-  onSetTheme: (theme) => applyTheme(theme),
+  onSetTheme: (theme) => applyTheme(theme, { persistRemote: true }),
   registerGraphControls: (ctrl) => { graphControls = ctrl; }
 };
 
@@ -262,8 +265,8 @@ function initGlobalSearch() {
       }
       if (res.mergeRequests?.length) {
         sections.push(`<div class="search-group-title">Merge Requests (${res.mergeRequests.length})</div>` +
-          res.mergeRequests.slice(0, 6).map(mr => `
-            <div class="search-item" data-s-mr="${mr.number}">
+          res.mergeRequests.slice(0, 6).map((mr, i) => `
+            <div class="search-item" data-s-mr-idx="${i}">
               <span class="badge badge-purple">${mr.provider === 'gitlab' ? '!' : '#'}${mr.number}</span>
               <div class="search-item-main"><div class="search-item-title">${escapeHtml(mr.title)}</div></div>
             </div>
@@ -298,6 +301,13 @@ function initGlobalSearch() {
           navigate('graph');
         }
       }));
+      dropdown.querySelectorAll('[data-s-mr-idx]').forEach(el => el.addEventListener('click', () => {
+        hide();
+        const mr = res.mergeRequests?.[Number(el.dataset.sMrIdx)];
+        if (mr) {
+          store.set({ inspectorOpen: true, inspectorCollapsed: false, inspectorTarget: { type: 'mr', data: mr } });
+        }
+      }));
       dropdown.querySelector('#s-highlight-graph')?.addEventListener('click', () => {
         hide();
         graphControls?.highlightSearch?.(res.commits.map(c => c.sha));
@@ -319,7 +329,7 @@ function buildPaletteActions() {
     ...NAV_ITEMS.map(n => ({ label: `Go to ${n.label}`, icon: n.icon, hint: 'Navigation', run: () => navigate(n.id) })),
     { label: 'Open / Switch Repository', icon: 'repo', hint: 'Repository', run: () => openRepoModal(selectRepo) },
     { label: 'Open Demo Repository', icon: 'sparkles', hint: 'Explore sample Git history', run: () => callbacks.onOpenDemo() },
-    { label: 'Toggle Dark / Light Theme', icon: 'sun', shortcut: 'T', run: () => applyTheme(store.state.theme === 'dark' ? 'light' : 'dark') },
+    { label: 'Toggle Dark / Light Theme', icon: 'sun', shortcut: 'T', run: () => applyTheme((document.documentElement.getAttribute('data-theme') || store.state.theme) === 'dark' ? 'light' : 'dark', { persistRemote: true }) },
     { label: 'Toggle Full-screen Graph', icon: 'maximize', shortcut: 'F', run: () => store.set({ fullscreenGraph: !store.state.fullscreenGraph }) },
     { label: 'Toggle Sidebar', icon: 'sidebar', shortcut: '[', run: () => { store.set({ sidebarCollapsed: !store.state.sidebarCollapsed }); renderSidebar(); } },
     { label: 'Refresh Repository Index', icon: 'refresh', shortcut: 'R', run: () => refreshActiveRepo() }
@@ -357,7 +367,7 @@ function initKeyboardShortcuts() {
 
     if (e.key === '/') { e.preventDefault(); document.getElementById('global-search-input')?.focus(); }
     else if (e.key === '[') { store.set({ sidebarCollapsed: !store.state.sidebarCollapsed }); renderSidebar(); }
-    else if (e.key.toLowerCase() === 't') applyTheme(store.state.theme === 'dark' ? 'light' : 'dark');
+    else if (e.key.toLowerCase() === 't') applyTheme((document.documentElement.getAttribute('data-theme') || store.state.theme) === 'dark' ? 'light' : 'dark', { persistRemote: true });
     else if (e.key.toLowerCase() === 'f') store.set({ fullscreenGraph: !store.state.fullscreenGraph });
     else if (e.key.toLowerCase() === 'r') refreshActiveRepo();
     else if (e.altKey && e.key === 'ArrowLeft') document.getElementById('nav-back-btn')?.click();
@@ -402,7 +412,7 @@ async function boot() {
   document.getElementById('refresh-btn').addEventListener('click', refreshActiveRepo);
   document.getElementById('theme-toggle-btn').addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme') || store.state.theme;
-    applyTheme(current === 'dark' ? 'light' : 'dark');
+    applyTheme(current === 'dark' ? 'light' : 'dark', { persistRemote: true });
   });
   document.getElementById('settings-top-btn').addEventListener('click', () => navigate('settings'));
 

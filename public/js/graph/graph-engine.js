@@ -66,17 +66,14 @@ export function orderCommits(commits, mode = 'topo') {
 
   const bySha = new Map();
   const inDegree = new Map();
-  const childrenMap = new Map();
 
   for (const c of commits) {
     bySha.set(c.sha, c);
     inDegree.set(c.sha, 0);
-    childrenMap.set(c.sha, []);
   }
   for (const c of commits) {
     for (const p of c.parents) {
       if (bySha.has(p)) {
-        childrenMap.get(c.sha).push(p);
         inDegree.set(p, (inDegree.get(p) || 0) + 1);
       }
     }
