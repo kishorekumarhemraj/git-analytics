@@ -1,0 +1,33 @@
+name: Bug Report
+description: Report a bug or rendering issue in Git Analytics
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear summary of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open repository...
+        2. Navigate to...
+        3. Click...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "macOS 15 / Node v24.14.1 / Git 2.54.0 / Chrome"
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or console errors
+      description: Paste any relevant screenshots (dark/light theme) or browser console output.

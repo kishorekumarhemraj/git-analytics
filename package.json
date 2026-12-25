@@ -1,9 +1,21 @@
 {
   "name": "git-analytics",
   "version": "1.0.0",
-  "description": "Git Analytics — Read-only Git Repository Evolution Explorer and historical intelligence tool",
+  "description": "Git Analytics — Zero-dependency, read-only Git repository evolution explorer with deterministic DAG, timeline, semantic zoom, time machine, and release reports",
   "type": "module",
   "main": "server/index.js",
+  "bin": {
+    "git-analytics": "server/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kishorekumarhemraj/git-analytics.git"
+  },
+  "homepage": "https://github.com/kishorekumarhemraj/git-analytics#readme",
+  "bugs": {
+    "url": "https://github.com/kishorekumarhemraj/git-analytics/issues"
+  },
+  "author": "Kishore Kumar Hemraj",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
@@ -17,10 +29,16 @@
   "license": "MIT",
   "keywords": [
     "git",
-    "visualization",
+    "git-analytics",
+    "git-visualization",
     "commit-graph",
-    "history",
-    "repository-explorer",
+    "git-history",
+    "code-analytics",
+    "developer-tools",
+    "zero-dependencies",
+    "local-first",
+    "canvas",
+    "sqlite",
     "dag"
   ]
 }

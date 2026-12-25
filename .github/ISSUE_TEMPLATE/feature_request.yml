@@ -1,0 +1,25 @@
+name: Feature Request
+description: Suggest an improvement or new repository intelligence view
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to understand or accomplish in your Git history?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the feature, view, or export you'd like to see.
+    validations:
+      required: true
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Alignment check
+      options:
+        - label: Compatible with read-only Git inspection (no working-tree mutations)
+        - label: Does not require fabricating missing Git history
