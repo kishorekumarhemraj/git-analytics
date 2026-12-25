@@ -7,7 +7,7 @@ Explore how your codebase evolved. Open any local repository to inspect its comm
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-22C55E.svg)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-06B6D4.svg)](#quick-start)
 
-![Git Analytics Commit Graph (Dark Theme)](docs/screenshots/graph-dark.png)
+![Git Analytics Commit Graph](docs/screenshots/graph-light.png)
 
 ## Quick Start
 
@@ -44,11 +44,9 @@ Open **http://127.0.0.1:4377** and click **Explore Demo Repository**, or open an
 
 ## Screenshots
 
-![Git Analytics Overview (Dark Theme)](docs/screenshots/overview-dark.png)
+![Git Analytics Overview](docs/screenshots/overview-light.png)
 
-![Git Analytics Horizontal Evolution Timeline](docs/screenshots/timeline-dark.png)
-
-![Git Analytics Commit Graph (Light Theme)](docs/screenshots/graph-light.png)
+![Git Analytics Horizontal Evolution Timeline](docs/screenshots/timeline-light.png)
 
 ## Benchmarks
 
