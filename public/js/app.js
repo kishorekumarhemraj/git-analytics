@@ -3,6 +3,7 @@ import { openCommandPalette } from './components/command-palette.js';
 import { initInspector } from './components/inspector.js';
 import { openRepoModal } from './components/repo-modal.js';
 import { icon } from './icons.js';
+import { buildRouteUrl, parseRoute, VIEW_TITLES } from './router.js';
 import { store } from './state.js';
 import { debounce, escapeHtml, formatNumber, shortSha, toast } from './utils.js';
 import { renderBranchesView } from './views/branches.js';
@@ -140,6 +141,10 @@ const callbacks = {
       inspectorTarget: { type: 'commit', data: { sha } }
     });
     graphControls?.focusSha?.(sha);
+    const v = store.state.activeView;
+    if (v === 'graph' || v === 'timeline' || v === 'time-machine') {
+      syncUrl(v, { initialSha: sha }, 'replace');
+    }
   },
   onOpenFile: (filePath) => navigate('files', { initialFile: filePath }),
   onOpenTimeMachine: (sha) => navigate('time-machine', { initialSha: sha }),
@@ -160,6 +165,21 @@ const callbacks = {
   registerGraphControls: (ctrl) => { graphControls = ctrl; }
 };
 
+function syncUrl(viewId, opts = {}, mode = 'push') {
+  const targetUrl = buildRouteUrl(viewId, opts, store.state.activeRepoId);
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (currentUrl !== targetUrl) {
+    if (mode === 'replace') {
+      window.history.replaceState({ viewId, opts, repoId: store.state.activeRepoId }, '', targetUrl);
+    } else if (mode === 'push') {
+      window.history.pushState({ viewId, opts, repoId: store.state.activeRepoId }, '', targetUrl);
+    }
+  }
+  const viewTitle = VIEW_TITLES[viewId] || viewId;
+  const repoName = store.state.activeRepo?.name;
+  document.title = repoName ? `${viewTitle} — ${repoName} · Meridian` : `${viewTitle} · Meridian`;
+}
+
 async function selectRepo(repo) {
   store.set({
     activeRepoId: repo.id,
@@ -175,7 +195,7 @@ async function selectRepo(repo) {
   toast(`Opened ${repo.name}`, 'success');
 }
 
-async function navigate(viewId, opts = {}, { recordHistory = true } = {}) {
+async function navigate(viewId, opts = {}, { recordHistory = true, urlMode = 'push' } = {}) {
   destroyGraphView();
   destroyTimeMachine();
   graphControls = null;
@@ -183,6 +203,12 @@ async function navigate(viewId, opts = {}, { recordHistory = true } = {}) {
   store.set({ activeView: viewId });
   renderSidebar();
   updateBreadcrumbs(viewId, opts.initialFile || (opts.initialSha ? shortSha(opts.initialSha, 8) : null));
+  if (opts.initialSha) {
+    store.set({ highlightSha: opts.initialSha });
+  }
+  if (urlMode !== 'none') {
+    syncUrl(viewId, opts, urlMode);
+  }
   if (recordHistory) {
     store.pushHistory({ view: viewId, sha: opts.initialSha || null, file: opts.initialFile || null });
   }
@@ -435,6 +461,25 @@ async function boot() {
     if (store.state.activeRepoId) api.post(`/api/repos/${store.state.activeRepoId}/cancel`).catch(() => {});
   });
 
+  // Browser Back / Forward support via History API
+  window.addEventListener('popstate', async () => {
+    const route = parseRoute(window.location.pathname, window.location.search);
+    if (route.repoId && route.repoId !== store.state.activeRepoId) {
+      const targetRepo = (store.state.repos || []).find(r => r.id === route.repoId);
+      if (targetRepo) {
+        store.set({
+          activeRepoId: targetRepo.id,
+          activeRepo: targetRepo,
+          graphData: null,
+          overviewData: null,
+          inspectorOpen: false,
+          inspectorTarget: null
+        });
+      }
+    }
+    await navigate(route.viewId, route.opts, { recordHistory: false, urlMode: 'none' });
+  });
+
   // Bootstrap session + repos + live SSE indexing progress
   try {
     const session = await api.bootstrap();
@@ -456,12 +501,21 @@ async function boot() {
       updateTopbar();
     });
 
-    // Restore last opened repo if still registered
-    const lastRepo = (list.repos || []).find(r => r.id === store.state.activeRepoId) || null;
-    if (lastRepo) {
-      store.set({ activeRepo: lastRepo });
+    // Resolve initial URL route & repository (?repo= takes priority over localStorage)
+    const initialRoute = parseRoute(window.location.pathname, window.location.search);
+    const repoCandidateId = initialRoute.repoId || store.state.activeRepoId;
+    const initialRepo = (list.repos || []).find(r => r.id === repoCandidateId) || null;
+    if (initialRepo) {
+      store.set({ activeRepoId: initialRepo.id, activeRepo: initialRepo });
     }
-    await navigate('overview');
+    await navigate(initialRoute.viewId, initialRoute.opts, { recordHistory: true, urlMode: 'replace' });
+    if (initialRoute.opts.initialSha && (initialRoute.viewId === 'graph' || initialRoute.viewId === 'timeline')) {
+      store.set({
+        inspectorOpen: true,
+        inspectorCollapsed: false,
+        inspectorTarget: { type: 'commit', data: { sha: initialRoute.opts.initialSha } }
+      });
+    }
   } catch (err) {
     toast(`Failed to connect to local backend: ${err.message}`, 'error', 8000);
   }
