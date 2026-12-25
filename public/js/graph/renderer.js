@@ -278,12 +278,12 @@ export class GraphRenderer {
     return -1;
   }
 
-  jumpFromMinimap(normX, _normY) {
+  jumpFromMinimap(normX, normY) {
     const bounds = this.getContentBounds();
     if (this.orientation === 'horizontal') {
       this.scrollX = normX * bounds.w - this.width / 2;
     } else {
-      this.scrollY = normX * bounds.h - this.height / 2;
+      this.scrollY = normY * bounds.h - this.height / 2;
     }
     this.clampScroll();
     this.scheduleRender();
@@ -759,7 +759,7 @@ export class GraphRenderer {
 
   _renderMinimap() {
     if (!this.minimapCtx || !this.minimapCanvas || !this.layout) return;
-    // Keep minimap backing buffer crisp if CSS size changed (e.g. window/inspector resize)
+    // Keep minimap backing buffer crisp if CSS size changed (e.g. orientation/window/inspector resize)
     const mRect = this.minimapCanvas.getBoundingClientRect();
     const expectedW = Math.floor(mRect.width * this.dpr);
     const expectedH = Math.floor(mRect.height * this.dpr);
@@ -778,8 +778,9 @@ export class GraphRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const padX = 10;
-    const padY = 6;
+    const isHoriz = this.orientation === 'horizontal';
+    const padX = isHoriz ? 10 : 8;
+    const padY = isHoriz ? 6 : 10;
     const innerW = w - padX * 2;
     const innerH = h - padY * 2;
     const denomRows = Math.max(1, nodes.length - 1);
@@ -787,32 +788,44 @@ export class GraphRenderer {
 
     const maxDots = 4000;
     const stride = Math.max(1, Math.floor(nodes.length / maxDots));
-    const dotW = Math.max(2, Math.min(4.5, (innerW / denomRows) * 0.85));
-    const dotH = Math.max(2, Math.min(4, innerH / Math.max(6, denomCols + 1)));
 
-    for (let i = 0; i < nodes.length; i += stride) {
-      const n = nodes[i];
-      const mx = padX + (i / denomRows) * innerW;
-      const my = padY + (n.col / denomCols) * (innerH * 0.8) + innerH * 0.1;
-      ctx.fillStyle = n.sha === this.selectedSha ? this.palette.text : n.color;
-      ctx.fillRect(mx - dotW / 2, my - dotH / 2, dotW, dotH);
+    if (isHoriz) {
+      const dotW = Math.max(2, Math.min(4.5, (innerW / denomRows) * 0.85));
+      const dotH = Math.max(2, Math.min(4, innerH / Math.max(6, denomCols + 1)));
+      for (let i = 0; i < nodes.length; i += stride) {
+        const n = nodes[i];
+        const mx = padX + (i / denomRows) * innerW;
+        const my = padY + (n.col / denomCols) * (innerH * 0.8) + innerH * 0.1;
+        ctx.fillStyle = n.sha === this.selectedSha ? this.palette.text : n.color;
+        ctx.fillRect(mx - dotW / 2, my - dotH / 2, dotW, dotH);
+      }
+    } else {
+      const dotW = Math.max(2, Math.min(4.5, innerW / Math.max(6, denomCols + 1)));
+      const dotH = Math.max(2, Math.min(4, (innerH / denomRows) * 0.85));
+      for (let i = 0; i < nodes.length; i += stride) {
+        const n = nodes[i];
+        const mx = padX + (n.col / denomCols) * (innerW * 0.8) + innerW * 0.1;
+        const my = padY + (i / denomRows) * innerH;
+        ctx.fillStyle = n.sha === this.selectedSha ? this.palette.text : n.color;
+        ctx.fillRect(mx - dotW / 2, my - dotH / 2, dotW, dotH);
+      }
     }
 
-    // Viewport rectangle (panoramic left-to-right scrubber for both orientations)
+    // Viewport rectangle (vertical scrollbar rail in vertical mode, horizontal scrubber in timeline mode)
     const bounds = this.getContentBounds();
     ctx.strokeStyle = this.palette.accent;
     ctx.fillStyle = this.palette.accent + '22';
     ctx.lineWidth = 1.4;
-    if (this.orientation === 'horizontal') {
+    if (isHoriz) {
       const vx = padX + (this.scrollX / Math.max(1, bounds.w)) * innerW;
       const vw = Math.max(12, Math.min(innerW, (this.width / Math.max(1, bounds.w)) * innerW));
       ctx.fillRect(vx, padY, vw, innerH);
       ctx.strokeRect(vx, padY, vw, innerH);
     } else {
-      const vx = padX + (this.scrollY / Math.max(1, bounds.h)) * innerW;
-      const vw = Math.max(12, Math.min(innerW, (this.height / Math.max(1, bounds.h)) * innerW));
-      ctx.fillRect(vx, padY, vw, innerH);
-      ctx.strokeRect(vx, padY, vw, innerH);
+      const vy = padY + (this.scrollY / Math.max(1, bounds.h)) * innerH;
+      const vh = Math.max(12, Math.min(innerH, (this.height / Math.max(1, bounds.h)) * innerH));
+      ctx.fillRect(padX, vy, innerW, vh);
+      ctx.strokeRect(padX, vy, innerW, vh);
     }
 
     ctx.restore();

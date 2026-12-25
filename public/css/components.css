@@ -412,36 +412,52 @@
   cursor: pointer;
 }
 
-.graph-dock {
-  flex-shrink: 0;
+.graph-body {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 14px 10px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  z-index: 12;
+  overflow: hidden;
+  background: var(--canvas-bg);
 }
-.graph-dock-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+.graph-body.orientation-vertical {
+  flex-direction: row;
+}
+.graph-body.orientation-horizontal {
+  flex-direction: column;
 }
 .graph-minimap {
-  width: 100%;
-  height: 76px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  border: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--surface);
   overflow: hidden;
+}
+.graph-body.orientation-vertical .graph-minimap {
+  width: 112px;
+  height: 100%;
+  border-left: 1px solid var(--border);
+}
+.graph-body.orientation-horizontal .graph-minimap {
+  width: 100%;
+  height: 80px;
+  border-top: 1px solid var(--border);
 }
 .graph-minimap canvas {
   width: 100%;
   height: 100%;
   display: block;
   cursor: crosshair;
+}
+
+.graph-dock {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 14px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  z-index: 12;
 }
 
 .graph-hud {
