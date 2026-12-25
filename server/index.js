@@ -844,7 +844,9 @@ export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
     const mime = MIME_TYPES[ext] || 'application/octet-stream';
     res.writeHead(200, {
       'Content-Type': mime,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
+      'Cache-Control': (ext === '.html' || ext === '.css' || ext === '.js' || ext === '.mjs')
+        ? 'no-store'
+        : 'public, max-age=300'
     });
     const stream = fs.createReadStream(filePath);
     stream.on('error', () => {
