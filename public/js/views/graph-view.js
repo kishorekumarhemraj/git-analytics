@@ -106,13 +106,17 @@ export async function renderGraphView(container, callbacks, {
 
     <div class="graph-stage ${orientation === 'horizontal' ? 'orientation-horizontal' : 'orientation-vertical'}" id="gv-stage">
       <canvas id="gv-canvas" class="graph-canvas" aria-label="Interactive Git commit graph"></canvas>
-      <div class="graph-legend" id="gv-legend">
-        <span class="legend-item"><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block"></span> Commit</span>
-        <span class="legend-item"><span style="width:9px;height:9px;border-radius:50%;border:2px solid var(--purple);display:inline-block"></span> Merge</span>
-        <span class="legend-item"><span style="width:8px;height:8px;background:var(--amber);transform:rotate(45deg);display:inline-block"></span> Tag</span>
-        <span class="legend-item"><span style="width:8px;height:8px;border:1.5px dashed var(--green);border-radius:50%;display:inline-block"></span> HEAD</span>
+    </div>
+    <div class="graph-dock" id="gv-dock">
+      <div class="graph-dock-meta">
+        <div class="graph-hud" id="gv-hud">Loading graph…</div>
+        <div class="graph-legend" id="gv-legend">
+          <span class="legend-item"><span style="width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block"></span> Commit</span>
+          <span class="legend-item"><span style="width:9px;height:9px;border-radius:50%;border:2px solid var(--purple);display:inline-block"></span> Merge</span>
+          <span class="legend-item"><span style="width:8px;height:8px;background:var(--amber);transform:rotate(45deg);display:inline-block"></span> Tag</span>
+          <span class="legend-item"><span style="width:8px;height:8px;border:1.5px dashed var(--green);border-radius:50%;display:inline-block"></span> HEAD</span>
+        </div>
       </div>
-      <div class="graph-hud" id="gv-hud">Loading graph…</div>
       <div class="graph-minimap" id="gv-minimap-wrap" title="Click or drag to jump">
         <canvas id="gv-minimap"></canvas>
       </div>

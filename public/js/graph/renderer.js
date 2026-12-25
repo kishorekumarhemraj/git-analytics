@@ -173,7 +173,7 @@ export class GraphRenderer {
     }
     return {
       w: Math.max(this.width, m.graphLaneWidth + 680),
-      h: Math.max(this.height, m.totalVerticalHeight * this.zoom + 80)
+      h: Math.max(this.height, m.totalVerticalHeight * this.zoom + 48)
     };
   }
 
@@ -278,12 +278,12 @@ export class GraphRenderer {
     return -1;
   }
 
-  jumpFromMinimap(normX, normY) {
+  jumpFromMinimap(normX, _normY) {
     const bounds = this.getContentBounds();
     if (this.orientation === 'horizontal') {
       this.scrollX = normX * bounds.w - this.width / 2;
     } else {
-      this.scrollY = normY * bounds.h - this.height / 2;
+      this.scrollY = normX * bounds.h - this.height / 2;
     }
     this.clampScroll();
     this.scheduleRender();
@@ -759,7 +759,7 @@ export class GraphRenderer {
 
   _renderMinimap() {
     if (!this.minimapCtx || !this.minimapCanvas || !this.layout) return;
-    // Keep minimap backing buffer crisp if CSS size changed (e.g. orientation switch)
+    // Keep minimap backing buffer crisp if CSS size changed (e.g. window/inspector resize)
     const mRect = this.minimapCanvas.getBoundingClientRect();
     const expectedW = Math.floor(mRect.width * this.dpr);
     const expectedH = Math.floor(mRect.height * this.dpr);
@@ -778,33 +778,27 @@ export class GraphRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const padX = this.orientation === 'horizontal' ? 10 : 6;
+    const padX = 10;
     const padY = 6;
     const innerW = w - padX * 2;
     const innerH = h - padY * 2;
     const denomRows = Math.max(1, nodes.length - 1);
     const denomCols = Math.max(1, maxCol);
 
-    const maxDots = this.orientation === 'horizontal' ? 4000 : 400;
+    const maxDots = 4000;
     const stride = Math.max(1, Math.floor(nodes.length / maxDots));
-    const dotW = this.orientation === 'horizontal' ? Math.max(2, Math.min(4.5, (innerW / denomRows) * 0.85)) : 3;
-    const dotH = this.orientation === 'horizontal' ? Math.max(2, Math.min(4, innerH / Math.max(6, denomCols + 1))) : 2.4;
+    const dotW = Math.max(2, Math.min(4.5, (innerW / denomRows) * 0.85));
+    const dotH = Math.max(2, Math.min(4, innerH / Math.max(6, denomCols + 1)));
 
     for (let i = 0; i < nodes.length; i += stride) {
       const n = nodes[i];
-      let mx, my;
-      if (this.orientation === 'horizontal') {
-        mx = padX + (i / denomRows) * innerW;
-        my = padY + (n.col / denomCols) * (innerH * 0.8) + innerH * 0.1;
-      } else {
-        mx = padX + (n.col / denomCols) * (innerW * 0.35) + 4;
-        my = padY + (i / denomRows) * innerH;
-      }
+      const mx = padX + (i / denomRows) * innerW;
+      const my = padY + (n.col / denomCols) * (innerH * 0.8) + innerH * 0.1;
       ctx.fillStyle = n.sha === this.selectedSha ? this.palette.text : n.color;
       ctx.fillRect(mx - dotW / 2, my - dotH / 2, dotW, dotH);
     }
 
-    // Viewport rectangle
+    // Viewport rectangle (panoramic left-to-right scrubber for both orientations)
     const bounds = this.getContentBounds();
     ctx.strokeStyle = this.palette.accent;
     ctx.fillStyle = this.palette.accent + '22';
@@ -815,10 +809,10 @@ export class GraphRenderer {
       ctx.fillRect(vx, padY, vw, innerH);
       ctx.strokeRect(vx, padY, vw, innerH);
     } else {
-      const vy = padY + (this.scrollY / Math.max(1, bounds.h)) * innerH;
-      const vh = Math.max(8, Math.min(innerH, (this.height / Math.max(1, bounds.h)) * innerH));
-      ctx.fillRect(padX, vy, innerW, vh);
-      ctx.strokeRect(padX, vy, innerW, vh);
+      const vx = padX + (this.scrollY / Math.max(1, bounds.h)) * innerW;
+      const vw = Math.max(12, Math.min(innerW, (this.height / Math.max(1, bounds.h)) * innerW));
+      ctx.fillRect(vx, padY, vw, innerH);
+      ctx.strokeRect(vx, padY, vw, innerH);
     }
 
     ctx.restore();
