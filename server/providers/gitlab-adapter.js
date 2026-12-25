@@ -13,7 +13,7 @@ export class GitLabAdapter extends BaseProviderAdapter {
   _headers() {
     const headers = {
       'Accept': 'application/json',
-      'User-Agent': 'Meridian-Git-Explorer/1.0'
+      'User-Agent': 'Git-Analytics/1.0'
     };
     if (this.token) {
       headers['PRIVATE-TOKEN'] = this.token;

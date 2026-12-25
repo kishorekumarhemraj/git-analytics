@@ -69,11 +69,11 @@ export function openRepoModal(onSelectRepo) {
           <div>
             <label style="display:block;font-weight:600;margin-bottom:5px">Local Repository Directory</label>
             <input class="input" style="width:100%" id="rm-local-path" placeholder="/Users/you/Code/my-repo" required />
-            <div class="card-subtitle" style="margin-top:4px">Meridian opens repositories strictly read-only. Worktrees, bare clones, and shallow clones are supported.</div>
+            <div class="card-subtitle" style="margin-top:4px">Git Analytics opens repositories strictly read-only. Worktrees, bare clones, and shallow clones are supported.</div>
           </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary)">
             <input type="checkbox" id="rm-local-auth" checked />
-            Explicitly authorize Meridian to read this directory
+            Explicitly authorize Git Analytics to read this directory
           </label>
           <div style="display:flex;justify-content:flex-end">
             <button type="submit" class="btn btn-primary">Open Repository</button>
@@ -109,7 +109,7 @@ export function openRepoModal(onSelectRepo) {
           <div>
             <label style="display:block;font-weight:600;margin-bottom:5px">Remote Git URL</label>
             <input class="input" style="width:100%" id="rm-remote-url" placeholder="https://github.com/owner/repository.git" required />
-            <div class="card-subtitle" style="margin-top:4px">Supports https://, http://, ssh://, and git:// URLs. Cloned bare into Meridian's managed local cache outside your workspace.</div>
+            <div class="card-subtitle" style="margin-top:4px">Supports https://, http://, ssh://, and git:// URLs. Cloned bare into Git Analytics' managed local cache outside your workspace.</div>
           </div>
           <div>
             <label style="display:block;font-weight:600;margin-bottom:5px">Optional Shallow Depth (leave blank for full history)</label>
@@ -117,7 +117,7 @@ export function openRepoModal(onSelectRepo) {
           </div>
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text-secondary)">
             <input type="checkbox" id="rm-remote-confirm" required style="margin-top:2px" />
-            <span>I explicitly authorize Meridian to execute a one-time bare <code class="mono">git clone</code> of this URL into the local cache directory.</span>
+            <span>I explicitly authorize Git Analytics to execute a one-time bare <code class="mono">git clone</code> of this URL into the local cache directory.</span>
           </label>
           <div style="display:flex;justify-content:flex-end">
             <button type="submit" class="btn btn-primary" id="rm-clone-btn">Clone &amp; Open</button>

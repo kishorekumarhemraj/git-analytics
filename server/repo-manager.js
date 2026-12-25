@@ -156,7 +156,7 @@ export class RepoManager {
     const now = Date.now();
     const entry = {
       id,
-      name: isDemo ? 'Meridian Demo Repository' : path.basename(canonicalRoot),
+      name: isDemo ? 'Git Analytics Demo Repository' : path.basename(canonicalRoot),
       path: canonicalRoot,
       isDemo: Boolean(isDemo || existing?.isDemo),
       isClone: Boolean(isClone || existing?.isClone),

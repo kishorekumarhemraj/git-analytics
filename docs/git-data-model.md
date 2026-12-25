@@ -1,6 +1,6 @@
 # Git Data Model & Verification Guarantees
 
-Meridian treats the native Git executable as the single source of truth and never parses the human-formatted ASCII output of `git log --graph`.
+Git Analytics treats the native Git executable as the single source of truth and never parses the human-formatted ASCII output of `git log --graph`.
 
 ## Delimiter-Safe Extraction
 

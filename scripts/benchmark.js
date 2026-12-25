@@ -11,7 +11,7 @@ import { computeGraphLayout } from '../public/js/graph/layout-engine.js';
 
 /**
  * Generates a realistic synthetic repo using `git fast-import` (very fast even for 100k commits!)
- * and measures Meridian's real startup/index/cache/search/layout/memory performance.
+ * and measures Git Analytics' real startup/index/cache/search/layout/memory performance.
  */
 function generateFastImportRepo(dir, commitCount) {
   fs.mkdirSync(dir, { recursive: true });
@@ -67,7 +67,7 @@ function generateFastImportRepo(dir, commitCount) {
 }
 
 async function benchSize(count) {
-  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), `meridian-bench-${count}-`));
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), `git-analytics-bench-${count}-`));
   const repoDir = path.join(tmpBase, 'repo');
   const dataDir = path.join(tmpBase, 'data');
 
@@ -128,7 +128,7 @@ async function benchSize(count) {
 }
 
 const sizes = process.argv.includes('--100k') ? [1000, 10000, 50000] : [1000, 10000];
-console.log('Running Meridian performance benchmarks on real Git repositories…\n');
+console.log('Running Git Analytics performance benchmarks on real Git repositories…\n');
 for (const s of sizes) {
   const res = await benchSize(s);
   console.log(JSON.stringify(res, null, 2));

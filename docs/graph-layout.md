@@ -1,6 +1,6 @@
 # Deterministic Graph Layout Algorithm
 
-Meridian never uses a force-directed or randomized layout for commit history. Both `orderCommits` (`public/js/graph/graph-engine.js`) and `computeGraphLayout` (`public/js/graph/layout-engine.js`) are 100% deterministic: identical commit graphs always yield identical rows, lanes, and colors.
+Git Analytics never uses a force-directed or randomized layout for commit history. Both `orderCommits` (`public/js/graph/graph-engine.js`) and `computeGraphLayout` (`public/js/graph/layout-engine.js`) are 100% deterministic: identical commit graphs always yield identical rows, lanes, and colors.
 
 ## Step 1: Ordering (`orderCommits`)
 

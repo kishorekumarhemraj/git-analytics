@@ -13,7 +13,7 @@ export function setCsrfToken(token) {
 async function request(method, path, { body = null, signal = null } = {}) {
   const headers = { 'Accept': 'application/json' };
   if (method !== 'GET' && method !== 'HEAD') {
-    headers['X-Meridian-CSRF'] = csrfToken;
+    headers['X-Git-Analytics-CSRF'] = csrfToken;
   }
   if (body !== null) {
     headers['Content-Type'] = 'application/json';

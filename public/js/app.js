@@ -177,7 +177,7 @@ function syncUrl(viewId, opts = {}, mode = 'push') {
   }
   const viewTitle = VIEW_TITLES[viewId] || viewId;
   const repoName = store.state.activeRepo?.name;
-  document.title = repoName ? `${viewTitle} — ${repoName} · Meridian` : `${viewTitle} · Meridian`;
+  document.title = repoName ? `${viewTitle} — ${repoName} · Git Analytics` : `${viewTitle} · Git Analytics`;
 }
 
 async function selectRepo(repo) {

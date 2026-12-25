@@ -65,7 +65,7 @@ export async function renderSettingsView(container, callbacks) {
 
         <div class="card" style="margin-bottom:14px">
           <div class="card-header"><h2 class="card-title">${icon('folder', 15)} Explicitly Authorized Directories</h2></div>
-          <p class="card-subtitle" style="margin:0 0 10px">Meridian can only inspect repositories inside directories listed here.</p>
+          <p class="card-subtitle" style="margin:0 0 10px">Git Analytics can only inspect repositories inside directories listed here.</p>
           <form id="set-dir-form" style="display:flex;gap:8px;margin-bottom:10px">
             <input class="input" id="set-dir-input" placeholder="/Users/you/Code" style="flex:1" required />
             <button type="submit" class="btn btn-primary btn-sm">Authorize</button>
@@ -91,7 +91,7 @@ export async function renderSettingsView(container, callbacks) {
             <button type="submit" class="btn btn-primary btn-sm">Save</button>
           </form>
           <div class="list-stack">
-            ${providers.length === 0 ? '<div class="card-subtitle">No external providers configured. Meridian works fully offline.</div>' : providers.map(p => `
+            ${providers.length === 0 ? '<div class="card-subtitle">No external providers configured. Git Analytics works fully offline.</div>' : providers.map(p => `
               <div class="list-row" style="cursor:default;border:1px solid var(--border-subtle);margin-bottom:3px">
                 <span class="badge badge-accent">${escapeHtml(p.type)}</span>
                 <span class="mono" style="font-weight:600">${escapeHtml(p.host)}</span>

@@ -1,8 +1,8 @@
-# Meridian — Git Repository Evolution Explorer
+# Git Analytics — Repository Evolution Explorer
 
 A fast, read-only, zero-dependency interactive application for exploring, visualizing, and understanding the complete evolution of any Git repository.
 
-![Meridian Overview (Dark Theme)](docs/screenshots/overview-dark.png)
+![Git Analytics Overview (Dark Theme)](docs/screenshots/overview-dark.png)
 
 ## Highlights
 
@@ -15,11 +15,11 @@ A fast, read-only, zero-dependency interactive application for exploring, visual
 - **Exports**: Graph as **SVG** or **PNG**, metrics as **CSV**, commits as **JSON**, and release comparisons as **Markdown**.
 - **Zero External Dependencies**: Pure Node.js (`>=20`, native `node:sqlite` on Node `22.5+` with atomic JSON fallback), HTML5, CSS custom properties (Dark & Light themes), and Vanilla JS ES modules.
 
-![Meridian Commit Graph & Inspector (Dark Theme)](docs/screenshots/graph-dark.png)
+![Git Analytics Commit Graph & Inspector (Dark Theme)](docs/screenshots/graph-dark.png)
 
-![Meridian Horizontal Evolution Timeline](docs/screenshots/timeline-dark.png)
+![Git Analytics Horizontal Evolution Timeline](docs/screenshots/timeline-dark.png)
 
-![Meridian Commit Graph (Light Theme)](docs/screenshots/graph-light.png)
+![Git Analytics Commit Graph (Light Theme)](docs/screenshots/graph-light.png)
 
 ## Quick Start
 
@@ -65,7 +65,7 @@ npm run demo          # Pre-generate the demonstration repository in the app dat
 
 ## Known Limitations
 
-- **Branch creation dates & deleted branches**: Git references do not record when a branch was created or preserve deleted branch names; Meridian explicitly never fabricates them.
+- **Branch creation dates & deleted branches**: Git references do not record when a branch was created or preserve deleted branch names; Git Analytics explicitly never fabricates them.
 - **Time Machine branch refs**: Present-day Git data cannot always reconstruct where branch pointers stood at an arbitrary historical commit.
 - **Large repositories in browser**: Default graph payload loads 15,000 commits per slice (`GET /api/repos/:id/graph?limit=15000`); the backend streams up to 250,000 commits.
 - **Future provider adapters**: GitHub, GitHub Enterprise, GitLab, and self-managed GitLab are implemented. Azure DevOps and Bitbucket are documented extension points on `BaseProviderAdapter`.

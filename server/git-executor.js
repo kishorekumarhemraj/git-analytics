@@ -88,7 +88,7 @@ const SAFE_GIT_CONFIG = [
 ];
 
 export class GitExecutor {
-  constructor(gitBinary = process.env.MERIDIAN_GIT_BIN || 'git') {
+  constructor(gitBinary = process.env.GIT_ANALYTICS_GIT_BIN || 'git') {
     this.gitBinary = gitBinary;
   }
 

@@ -29,7 +29,7 @@ export class BaseProviderAdapter {
   }
 
   /**
-   * Normalizes a merge request record into Meridian's canonical shape.
+   * Normalizes a merge request record into Git Analytics' canonical shape.
    */
   static normalizeMR(raw) {
     return {

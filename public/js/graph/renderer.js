@@ -861,7 +861,7 @@ export class GraphRenderer {
       `<?xml version="1.0" encoding="UTF-8"?>`,
       `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">`,
       `<rect width="100%" height="100%" fill="${p.bg}"/>`,
-      `<text x="20" y="24" fill="${p.text}" font-family="sans-serif" font-size="14" font-weight="700">${esc(repoName)} — Meridian Commit Graph (${nodes.length} commits)</text>`
+      `<text x="20" y="24" fill="${p.text}" font-family="sans-serif" font-size="14" font-weight="700">${esc(repoName)} — Git Analytics Commit Graph (${nodes.length} commits)</text>`
     ];
 
     for (const e of edges) {

@@ -1,5 +1,5 @@
 /**
- * History API client-side router for Meridian.
+ * History API client-side router for Git Analytics.
  * Pure functions (`parseRoute`, `buildRouteUrl`) are DOM-free and unit-testable.
  */
 
@@ -44,7 +44,7 @@ export const VIEW_TITLES = {
 };
 
 /**
- * Parses a URL pathname + query string into a canonical Meridian route.
+ * Parses a URL pathname + query string into a canonical Git Analytics route.
  */
 export function parseRoute(pathname = '/', search = '') {
   const seg = String(pathname || '/')

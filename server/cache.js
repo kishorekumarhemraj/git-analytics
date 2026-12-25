@@ -38,7 +38,7 @@ export class RepositoryCache {
     const sqlite = await tryLoadSqlite();
     if (sqlite) {
       try {
-        const dbPath = path.join(this.cacheDir, 'meridian-cache.sqlite');
+        const dbPath = path.join(this.cacheDir, 'git-analytics-cache.sqlite');
         this.db = new sqlite.DatabaseSync(dbPath);
         this.db.exec(`
           PRAGMA journal_mode = WAL;

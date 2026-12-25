@@ -9,17 +9,17 @@ export const PROJECT_ROOT = path.resolve(__dirname, '..');
 export const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 
 function resolveAppDataDir() {
-  if (process.env.MERIDIAN_DATA_DIR) {
-    return path.resolve(process.env.MERIDIAN_DATA_DIR);
+  if (process.env.GIT_ANALYTICS_DATA_DIR) {
+    return path.resolve(process.env.GIT_ANALYTICS_DATA_DIR);
   }
   const home = os.homedir();
   switch (process.platform) {
     case 'darwin':
-      return path.join(home, 'Library', 'Application Support', 'meridian-git-explorer');
+      return path.join(home, 'Library', 'Application Support', 'git-analytics');
     case 'win32':
-      return path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'meridian-git-explorer');
+      return path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'git-analytics');
     default:
-      return path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'meridian-git-explorer');
+      return path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'git-analytics');
   }
 }
 
@@ -31,10 +31,10 @@ export const STATE_FILE = path.join(DATA_DIR, 'state.json');
 export const VAULT_FILE = path.join(DATA_DIR, 'vault.enc.json');
 export const VAULT_KEY_FILE = path.join(DATA_DIR, 'vault.key');
 
-export const HOST = process.env.MERIDIAN_HOST || '127.0.0.1';
-export const PORT = Number(process.env.MERIDIAN_PORT || 4377);
+export const HOST = process.env.GIT_ANALYTICS_HOST || '127.0.0.1';
+export const PORT = Number(process.env.GIT_ANALYTICS_PORT || 4377);
 export const APP_VERSION = '1.0.0';
-export const APP_NAME = 'Meridian';
+export const APP_NAME = 'Git Analytics';
 
 export const DEFAULT_BRANCH_CATEGORIES = [
   { id: 'main', label: 'Main', color: '#22C55E', pattern: '^(main|master|trunk|default)$' },

@@ -1,6 +1,6 @@
-# Meridian Local HTTP API
+# Git Analytics Local HTTP API
 
-Bound strictly to `127.0.0.1` (configurable via `MERIDIAN_PORT`). All mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require the `X-Meridian-CSRF` header returned by `GET /api/session`.
+Bound strictly to `127.0.0.1` (configurable via `GIT_ANALYTICS_PORT`). All mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) require the `X-Git-Analytics-CSRF` header returned by `GET /api/session`.
 
 ## Session & Configuration
 
@@ -18,7 +18,7 @@ Bound strictly to `127.0.0.1` (configurable via `MERIDIAN_PORT`). All mutating r
 - `POST /api/repos/open` — Opens a local directory (`{ path, authorize }`).
 - `POST /api/repos/demo` — Generates/opens the built-in demonstration repository.
 - `POST /api/repos/discover` — Scans an authorized parent directory for Git repositories.
-- `POST /api/repos/clone` — Performs an explicitly authorized bare clone (`{ url, depth, confirmed: true }`) into Meridian's managed local cache.
+- `POST /api/repos/clone` — Performs an explicitly authorized bare clone (`{ url, depth, confirmed: true }`) into Git Analytics' managed local cache.
 - `POST /api/repos/compare-two` — Compares commit identity between two local repositories.
 - `DELETE /api/repos/:id` — Unregisters a repository and clears its cache.
 - `POST /api/repos/:id/favorite` — Toggles favorite status.

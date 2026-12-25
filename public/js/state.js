@@ -3,7 +3,7 @@
  * for preferences, bookmarks, recently viewed commits, and undoable navigation history.
  */
 
-const STORAGE_KEY = 'meridian.ui.state.v1';
+const STORAGE_KEY = 'git-analytics.ui.state.v1';
 
 function loadPersisted() {
   try {

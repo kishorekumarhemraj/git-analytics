@@ -25,7 +25,7 @@ export async function renderOverviewView(container, callbacks) {
           </div>
           <h1 style="margin:0 0 10px;font-size:30px;letter-spacing:-0.03em;line-height:1.15">Explore the complete evolution of any Git repository</h1>
           <p style="margin:0 0 22px;max-width:600px;color:var(--text-secondary);font-size:14.5px;line-height:1.6">
-            Meridian transforms commit history into an interactive, topology-accurate map — with deterministic DAG lane layout, semantic zoom, release comparison, file evolution, and a read-only Time Machine.
+            Git Analytics transforms commit history into an interactive, topology-accurate map — with deterministic DAG lane layout, semantic zoom, release comparison, file evolution, and a read-only Time Machine.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:10px">
             <button class="btn btn-primary" id="hero-open-repo">${icon('repo', 15)} Open Local Repository</button>

@@ -1,7 +1,7 @@
 {
-  "name": "meridian-git-explorer",
+  "name": "git-analytics",
   "version": "1.0.0",
-  "description": "Meridian — Read-only Git Repository Evolution Explorer and historical intelligence tool",
+  "description": "Git Analytics — Read-only Git Repository Evolution Explorer and historical intelligence tool",
   "type": "module",
   "main": "server/index.js",
   "scripts": {

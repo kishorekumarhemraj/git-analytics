@@ -66,7 +66,7 @@ describe('security & read-only enforcement', () => {
   });
 
   it('enforces canonical path authorization boundaries', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-sec-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'git-analytics-sec-'));
     const allowed = path.join(tmp, 'allowed');
     const outside = path.join(tmp, 'outside');
     fs.mkdirSync(allowed);
@@ -95,7 +95,7 @@ describe('security & read-only enforcement', () => {
   });
 
   it('encrypts and decrypts secrets inside local AES-256-GCM vault', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-vault-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'git-analytics-vault-'));
     try {
       const vault = new SecretVault(path.join(tmp, 'v.json'), path.join(tmp, 'v.key'));
       vault.set('provider:github.com', 'ghp_secret_value_123456');

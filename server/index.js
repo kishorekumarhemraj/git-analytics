@@ -115,7 +115,7 @@ function setSecurityHeaders(res, port) {
   );
 }
 
-export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
+export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}) {
   ensureAppDataDirs();
 
   const cache = new RepositoryCache();
@@ -180,7 +180,7 @@ export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': req.headers.origin || `http://127.0.0.1:${actualPort}`,
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-Meridian-CSRF',
+        'Access-Control-Allow-Headers': 'Content-Type, X-Git-Analytics-CSRF',
         'Access-Control-Max-Age': '600'
       });
       return res.end();
@@ -190,7 +190,7 @@ export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
     if (pathname.startsWith('/api/')) {
       // Mutating API routes require CSRF header token
       if (method !== 'GET' && method !== 'HEAD') {
-        const provided = req.headers['x-meridian-csrf'];
+        const provided = req.headers['x-git-analytics-csrf'];
         if (!timingSafeTokenEqual(String(provided || ''), csrfToken)) {
           return sendJson(res, 403, { error: 'Invalid or missing CSRF token' });
         }
@@ -880,13 +880,13 @@ export async function createMeridianServer({ port = PORT, host = HOST } = {}) {
 // Direct CLI entrypoint (cross-platform including Windows paths)
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
-  createMeridianServer().then(({ host, port, cache }) => {
+  createGitAnalyticsServer().then(({ host, port, cache }) => {
     console.log(`\n  ${APP_NAME} v${APP_VERSION} — Git Repository Evolution Explorer`);
     console.log(`  Local URL:   http://${host}:${port}`);
     console.log(`  Cache mode:  ${cache.mode}`);
     console.log(`  Mode:        Read-only (no mutating Git commands)\n`);
   }).catch((err) => {
-    console.error('Failed to start Meridian:', err.message);
+    console.error('Failed to start Git Analytics:', err.message);
     process.exit(1);
   });
 }

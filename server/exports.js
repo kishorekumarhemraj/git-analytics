@@ -15,7 +15,7 @@ function csvCell(val) {
 
 export function exportCommitsJson({ repo, inspection, commits, filterQuery = '', refsBySha = new Map(), privacyMode = false }) {
   return JSON.stringify({
-    exportedBy: 'Meridian Git Repository Evolution Explorer',
+    exportedBy: 'Git Analytics — Repository Evolution Explorer',
     exportedAt: new Date().toISOString(),
     repository: {
       name: repo.name,

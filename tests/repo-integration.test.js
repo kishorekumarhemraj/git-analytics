@@ -14,7 +14,7 @@ import { executeSearch } from '../server/search-engine.js';
 
 describe('repository integration (all Git shapes)', () => {
   it('indexes rich repo, detects octopus merges, unrelated roots, renames, unicode, tags, mailmap, and leaves working tree untouched', async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'meridian-int-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'git-analytics-int-'));
     const repoDir = path.join(tmp, 'demo');
     const dataDir = path.join(tmp, 'data');
 
@@ -79,7 +79,7 @@ describe('repository integration (all Git shapes)', () => {
 
       // Exports are secret-free & reflect privacy mode
       const jsonOut = exportCommitsJson({ repo, inspection: idx.inspection, commits: idx.commits, privacyMode: true });
-      assert.ok(!jsonOut.includes('elena@meridian.dev'));
+      assert.ok(!jsonOut.includes('elena@git-analytics.dev'));
       const csvOut = exportMetricsCsv({ repo, overview, contributors: overview.topContributors, privacyMode: true });
       assert.ok(csvOut.includes('Provider Merge Requests,Unavailable'));
 
@@ -95,7 +95,7 @@ describe('repository integration (all Git shapes)', () => {
       const shallowInsp = await mgr.inspectRepo(shallowDir);
       assert.equal(shallowInsp.isShallow, true);
 
-      // Verify Meridian left original repo untouched
+      // Verify Git Analytics left original repo untouched
       const statusAfter = execFileSync('git', ['status', '--porcelain'], { cwd: repoDir, encoding: 'utf8' });
       const headAfter = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoDir, encoding: 'utf8' }).trim();
       assert.equal(statusAfter, statusBefore);

@@ -30,12 +30,12 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   ensureDir(targetDir, 0o755);
 
   const AUTHORS = {
-    elena: { name: 'Elena Rostova', email: 'elena@meridian.dev' },
-    marcus: { name: 'Marcus Chen', email: 'marcus@meridian.dev' },
-    priya: { name: 'Priya Patel', email: 'priya@meridian.dev' },
+    elena: { name: 'Elena Rostova', email: 'elena@git-analytics.dev' },
+    marcus: { name: 'Marcus Chen', email: 'marcus@git-analytics.dev' },
+    priya: { name: 'Priya Patel', email: 'priya@git-analytics.dev' },
     priyaAlt: { name: 'P. Patel', email: 'priya.patel@personal.example' },
-    jonas: { name: 'Jonas Lindqvist', email: 'jonas@meridian.dev' },
-    sofia: { name: 'Sofía Méndez', email: 'sofia@meridian.dev' }
+    jonas: { name: 'Jonas Lindqvist', email: 'jonas@git-analytics.dev' },
+    sofia: { name: 'Sofía Méndez', email: 'sofia@git-analytics.dev' }
   };
 
   let clock = Math.floor(new Date('2026-01-10T09:00:00Z').getTime() / 1000);
@@ -81,7 +81,7 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   // 1. Initial linear history
   write('README.md', '# Aurora Telemetry Engine\n\nA lightweight distributed telemetry collector and query service.\n');
   write('package.json', JSON.stringify({ name: 'aurora-telemetry', version: '0.1.0', type: 'module', dependencies: {} }, null, 2) + '\n');
-  write('.mailmap', 'Priya Patel <priya@meridian.dev> P. Patel <priya.patel@personal.example>\n');
+  write('.mailmap', 'Priya Patel <priya@git-analytics.dev> P. Patel <priya.patel@personal.example>\n');
   write('src/index.js', `import { createServer } from './server.js';\n\nconst port = Number(process.env.PORT || 8080);\ncreateServer().listen(port, () => console.log('Aurora listening on', port));\n`);
   write('src/server.js', `export function createServer() {\n  return {\n    listen(port, cb) {\n      if (cb) cb();\n    }\n  };\n}\n`);
   commit('Initial project scaffold and HTTP server stub', AUTHORS.elena, 4);

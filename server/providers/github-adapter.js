@@ -13,7 +13,7 @@ export class GitHubAdapter extends BaseProviderAdapter {
   _headers() {
     const headers = {
       'Accept': 'application/vnd.github+json',
-      'User-Agent': 'Meridian-Git-Explorer/1.0',
+      'User-Agent': 'Git-Analytics/1.0',
       'X-GitHub-Api-Version': '2022-11-28'
     };
     if (this.token) {

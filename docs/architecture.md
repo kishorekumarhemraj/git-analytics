@@ -1,6 +1,6 @@
-# Meridian Architecture
+# Git Analytics Architecture
 
-Meridian is a zero-dependency, read-only Git Repository Evolution Explorer built with native Node.js ES modules, the native Git CLI, HTML5 Canvas 2D, inline SVG, and a Web Worker.
+Git Analytics is a zero-dependency, read-only Git Repository Evolution Explorer built with native Node.js ES modules, the native Git CLI, HTML5 Canvas 2D, inline SVG, and a Web Worker.
 
 ## High-Level Layers
 
@@ -44,7 +44,7 @@ Meridian is a zero-dependency, read-only Git Repository Evolution Explorer built
 
 ## External Dependencies
 
-**Zero runtime or build-time npm dependencies.** Meridian relies solely on:
+**Zero runtime or build-time npm dependencies.** Git Analytics relies solely on:
 - Node.js built-ins (`node:http`, `node:child_process`, `node:crypto`, `node:fs`, `node:path`, `node:sqlite`, `node:test`).
 - The system `git` executable.
 - Native browser Web APIs (Canvas 2D, SVG, Web Workers, Fetch, EventSource, Clipboard).
