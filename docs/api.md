@@ -27,25 +27,26 @@ Bound strictly to `127.0.0.1` (configurable via `GIT_ANALYTICS_PORT`). All mutat
 
 ## Exploration & Analytics
 
-- `GET /api/repos/:id/overview`: Returns KPIs, timeline, heatmap, contributors, branch category counts, tags, and significant changes.
-- `GET /api/repos/:id/hotspots?limit=300`: Returns most frequently modified files & directories.
-- `GET /api/repos/:id/graph?offset=0&limit=15000`: Returns paginated commit nodes, refs, tags, and optional provider MR metadata.
+- `GET /api/repos/:id/commit-count?since=...&until=...`: Fast commit, merge, and contributor count for a date/time window.
+- `GET /api/repos/:id/overview?since=...&until=...`: Returns KPIs, timeline, heatmap, contributors, branch category counts, tags, and significant changes.
+- `GET /api/repos/:id/hotspots?limit=300&since=...&until=...`: Returns most frequently modified files & directories.
+- `GET /api/repos/:id/graph?offset=0&limit=15000&since=...&until=...`: Returns paginated commit nodes, refs, tags, and optional provider MR metadata.
 - `GET /api/repos/:id/commits/:sha?diff=0&file=...`: Full commit metadata, changed files, numstat, and optional diff.
-- `GET /api/repos/:id/tags`: Lists Git tags alongside provider releases.
-- `GET /api/repos/:id/branches?base=...`: Ahead/behind, merge-base, reachability, and category metadata.
-- `GET /api/repos/:id/contributors`: Mailmap-normalized contributor activity and collaboration matrix.
-- `GET /api/repos/:id/compare?from=...&to=...&diff=0&patchEquivalence=0`: Compares any two refs/commits/tags.
-- `GET /api/repos/:id/search?q=...`: Structured search supporting `author:`, `branch:`, `tag:`, `release:`, `type:`, `file:`, `mr:`, `after:`, `before:`, SHA, and free text.
+- `GET /api/repos/:id/tags?since=...&until=...`: Lists Git tags alongside provider releases.
+- `GET /api/repos/:id/branches?base=...&since=...&until=...`: Ahead/behind, merge-base, reachability, optional range commit counts, and category metadata.
+- `GET /api/repos/:id/contributors?since=...&until=...`: Mailmap-normalized contributor activity and collaboration matrix.
+- `GET /api/repos/:id/compare?from=...&to=...&diff=0&patchEquivalence=0&since=...&until=...`: Compares any two refs/commits/tags.
+- `GET /api/repos/:id/search?q=...&since=...&until=...`: Structured search supporting `author:`, `branch:`, `tag:`, `release:`, `type:`, `file:`, `mr:`, `after:`, `before:`, SHA, and free text.
 - `GET /api/repos/:id/tree?ref=...&path=...`: Read-only directory listing.
 - `GET /api/repos/:id/files?ref=HEAD`: Flat file path index for autocomplete.
 - `GET /api/repos/:id/file-content?ref=...&path=...`: Read-only file content inspection (1 MB preview cap, binary safe).
-- `GET /api/repos/:id/file-history?path=...`: Heuristic `--follow` history, renames, churn, and contributors.
+- `GET /api/repos/:id/file-history?path=...&since=...&until=...`: Heuristic `--follow` history, renames, churn, and contributors.
 - `GET /api/repos/:id/file-diff?from=...&to=...&path=...`: Structured diff between any two commits/refs.
-- `GET /api/repos/:id/time-machine?sha=...`: Tree snapshot + reachable commits/contributors at a historical commit.
+- `GET /api/repos/:id/time-machine?sha=...&since=...&until=...`: Tree snapshot + reachable commits/contributors at a historical commit.
 - `GET /api/repos/:id/provider` / `POST /api/repos/:id/provider/sync`: Inspects detected remote provider and triggers read-only metadata sync.
 
 ## Exports
 
-- `GET /api/repos/:id/export/commits.json`: Secret-free JSON commit export.
-- `GET /api/repos/:id/export/metrics.csv`: Formula-injection-safe CSV metrics export.
-- `GET /api/repos/:id/export/release-report.md?from=...&to=...`: Markdown release comparison report.
+- `GET /api/repos/:id/export/commits.json?since=...&until=...`: Secret-free JSON commit export.
+- `GET /api/repos/:id/export/metrics.csv?since=...&until=...`: Formula-injection-safe CSV metrics export.
+- `GET /api/repos/:id/export/release-report.md?from=...&to=...&since=...&until=...`: Markdown release comparison report.

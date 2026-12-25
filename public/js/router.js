@@ -62,12 +62,16 @@ export function parseRoute(pathname = '/', search = '') {
   const from = params.get('from');
   const to = params.get('to');
   const mr = params.get('mr');
+  const since = params.get('since');
+  const until = params.get('until');
 
   if (sha) opts.initialSha = sha;
   if (file) opts.initialFile = file;
   if (from) opts.initialFrom = from;
   if (to) opts.initialTo = to;
   if (mr === '1' || mr === 'true') opts.initialGroupByMR = true;
+  if (since) opts.since = since;
+  if (until) opts.until = until;
 
   return {
     viewId,
@@ -100,6 +104,10 @@ export function buildRouteUrl(viewId, opts = {}, repoId = null) {
   }
   if (opts.initialGroupByMR && (safeView === 'graph' || safeView === 'timeline')) {
     params.set('mr', '1');
+  }
+  if (safeView !== 'settings') {
+    if (opts.since) params.set('since', opts.since);
+    if (opts.until) params.set('until', opts.until);
   }
   const qs = params.toString();
   return `/${safeView}${qs ? '?' + qs : ''}`;

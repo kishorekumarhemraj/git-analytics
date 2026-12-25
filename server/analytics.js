@@ -1,3 +1,11 @@
+import {
+  buildGitDateArgs,
+  filterCommitsByDate,
+  formatDateFilterMeta,
+  getCommitTimestamp,
+  getIsoTimestamp,
+  isTimestampInRange
+} from './date-filter.js';
 import { git } from './git-executor.js';
 import {
   COMMIT_LOG_FORMAT,
@@ -34,8 +42,9 @@ export function classifyBranch(name, categories) {
  * Computes repository overview metrics strictly from indexed Git data + optional provider data.
  * Never fabricates missing information and strictly distinguishes merge commits from merge requests.
  */
-export function computeOverview(indexEntry, { providerData = null, branchCategories = [], privacyMode = false } = {}) {
-  const { commits, inspection, truncated, indexedAt, fromCache, indexDurationMs } = indexEntry;
+export function computeOverview(indexEntry, { providerData = null, branchCategories = [], privacyMode = false, dateFilter = null } = {}) {
+  const { commits: allCommits, inspection, truncated, indexedAt, fromCache, indexDurationMs } = indexEntry;
+  const commits = filterCommitsByDate(allCommits, dateFilter);
   const totalCommits = commits.length;
   let mergeCommits = 0;
   let octopusMerges = 0;
@@ -107,24 +116,46 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
     branchCategoryCounts[cat.id].count++;
   }
 
-  const annotatedTags = inspection.tags.filter(t => t.isAnnotatedTag).length;
-  const lightweightTags = inspection.tags.length - annotatedTags;
+  const filteredTags = dateFilter?.active
+    ? inspection.tags.filter(t => {
+        const ts = getIsoTimestamp(t.taggerDate || t.creatorDate);
+        if (ts !== null) return isTimestampInRange(ts, dateFilter);
+        const idx = indexEntry.shaIndex.get(t.targetSha);
+        return idx !== undefined ? isTimestampInRange(getCommitTimestamp(allCommits[idx]), dateFilter) : false;
+      })
+    : inspection.tags;
 
-  const sortedTags = [...inspection.tags].sort((a, b) => {
+  const annotatedTags = filteredTags.filter(t => t.isAnnotatedTag).length;
+  const lightweightTags = filteredTags.length - annotatedTags;
+
+  const sortedTags = [...filteredTags].sort((a, b) => {
     const sv = compareSemverDesc(a.semver, b.semver);
     if (sv !== 0) return sv;
     return (b.creatorDate || '').localeCompare(a.creatorDate || '');
   });
 
-  // Heatmap window (last 52 weeks ending at latest commit or today)
-  const endDate = latestCommit?.commitTime > 0
-    ? new Date(latestCommit.commitTime * 1000)
-    : (latestCommit?.commitDate ? new Date(latestCommit.commitDate) : new Date());
+  const filteredMRs = providerData
+    ? (dateFilter?.active
+      ? (providerData.mergeRequests || []).filter(mr => isTimestampInRange(getIsoTimestamp(mr.mergedAt || mr.createdAt), dateFilter))
+      : (providerData.mergeRequests || []))
+    : null;
+  const filteredReleases = providerData
+    ? (dateFilter?.active
+      ? (providerData.releases || []).filter(r => isTimestampInRange(getIsoTimestamp(r.publishedAt || r.createdAt), dateFilter))
+      : (providerData.releases || []))
+    : null;
+
+  // Heatmap window (last 52 weeks ending at latest commit or filter end / today)
   const heatmap = [];
-  for (let d = 363; d >= 0; d--) {
-    const dt = new Date(endDate.getTime() - d * 86400000);
-    const key = dt.toISOString().slice(0, 10);
-    heatmap.push({ date: key, count: dailyHeatmap.get(key) || 0 });
+  if (commits.length > 0) {
+    const endDate = latestCommit?.commitTime > 0
+      ? new Date(latestCommit.commitTime * 1000)
+      : (latestCommit?.commitDate ? new Date(latestCommit.commitDate) : new Date());
+    for (let d = 363; d >= 0; d--) {
+      const dt = new Date(endDate.getTime() - d * 86400000);
+      const key = dt.toISOString().slice(0, 10);
+      heatmap.push({ date: key, count: dailyHeatmap.get(key) || 0 });
+    }
   }
 
   // Age based strictly on available indexed history
@@ -147,6 +178,7 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
 
   return {
     totalCommits,
+    totalIndexedCommits: allCommits.length,
     totalRepoCommits: inspection.commitCount,
     truncated,
     localBranches: inspection.localBranches.length,
@@ -154,7 +186,8 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
     mergeCommits,
     octopusMerges,
     rootCommits,
-    totalTags: inspection.tags.length,
+    totalTags: filteredTags.length,
+    totalRepoTags: inspection.tags.length,
     annotatedTags,
     lightweightTags,
     totalContributors: contributorMap.size,
@@ -172,14 +205,15 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
     hasMailmap: inspection.hasMailmap,
     providerConnected: Boolean(providerData),
     providerType: providerData?.providerType || null,
-    mergeRequestsCount: providerData ? (providerData.mergeRequests?.length ?? 0) : null,
-    providerReleasesCount: providerData ? (providerData.releases?.length ?? 0) : null,
+    mergeRequestsCount: filteredMRs ? filteredMRs.length : null,
+    providerReleasesCount: filteredReleases ? filteredReleases.length : null,
     timeline,
     heatmap,
     topContributors,
     branchCategories: Object.values(branchCategoryCounts).sort((a, b) => b.count - a.count),
     recentTags: sortedTags.slice(0, 10),
     recentSignificant,
+    dateFilter: formatDateFilterMeta(dateFilter),
     indexedAt,
     fromCache,
     indexDurationMs
@@ -187,15 +221,41 @@ export function computeOverview(indexEntry, { providerData = null, branchCategor
 }
 
 /**
- * Computes top frequently modified files & directories over a recent commit window.
+ * Computes top frequently modified files & directories over a recent commit window
+ * or within a specific date/time filter when `indexEntry` and `dateFilter` are provided.
  */
-export async function computeFileHotspots(repoPath, { limitCommits = 300, limitFiles = 20 } = {}) {
-  const res = await git.exec(repoPath, [
-    'log', `-n`, String(limitCommits),
-    '--name-only', '--no-renames', '--pretty=format:', '--all'
-  ], { allowNonZero: true, maxBuffer: 24 * 1024 * 1024 });
+export async function computeFileHotspots(repoPath, {
+  limitCommits = 300,
+  limitFiles = 20,
+  indexEntry = null,
+  dateFilter = null
+} = {}) {
+  let res;
+  let sampledCommits = limitCommits;
+  let matchedCommits = null;
+  const filtered = Boolean(dateFilter?.active);
 
-  if (res.exitCode !== 0) return { files: [], directories: [], sampledCommits: limitCommits };
+  if (filtered && indexEntry) {
+    const matched = filterCommitsByDate(indexEntry.commits, dateFilter);
+    matchedCommits = matched.length;
+    if (matched.length === 0) {
+      return { files: [], directories: [], sampledCommits: 0, matchedCommits: 0, filtered: true, dateFilter: formatDateFilterMeta(dateFilter) };
+    }
+    const shas = matched.slice(0, Math.max(limitCommits, 2000)).map(c => c.sha);
+    sampledCommits = shas.length;
+    res = await git.exec(repoPath, [
+      'log', '--no-walk', '--stdin', '--name-only', '--no-renames', '--pretty=format:'
+    ], { stdin: shas.join('\n') + '\n', allowNonZero: true, maxBuffer: 24 * 1024 * 1024 });
+  } else {
+    res = await git.exec(repoPath, [
+      'log', `-n`, String(limitCommits),
+      '--name-only', '--no-renames', '--pretty=format:', '--all'
+    ], { allowNonZero: true, maxBuffer: 24 * 1024 * 1024 });
+  }
+
+  if (res.exitCode !== 0) {
+    return { files: [], directories: [], sampledCommits, matchedCommits, filtered, dateFilter: formatDateFilterMeta(dateFilter) };
+  }
 
   const fileCounts = new Map();
   const dirCounts = new Map();
@@ -218,7 +278,7 @@ export async function computeFileHotspots(repoPath, { limitCommits = 300, limitF
     .slice(0, 12)
     .map(([path, touches]) => ({ path, touches }));
 
-  return { files, directories, sampledCommits: limitCommits };
+  return { files, directories, sampledCommits, matchedCommits, filtered, dateFilter: formatDateFilterMeta(dateFilter) };
 }
 
 /**
@@ -303,9 +363,11 @@ export async function inspectCommit(repoPath, sha, { refsBySha = new Map(), prov
 /**
  * Computes ahead/behind, merge-base, and reachability for all branches relative to a base ref.
  */
-export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, branchCategories = [], providerData = null } = {}) {
+export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, branchCategories = [], providerData = null, dateFilter = null } = {}) {
   const { inspection, shaIndex } = indexEntry;
   const resolvedBase = baseRef || inspection.defaultBranch || inspection.currentBranch || inspection.localBranches[0]?.name || null;
+  const gitDateArgs = buildGitDateArgs(dateFilter);
+  const totalCommitsInRange = dateFilter?.active ? filterCommitsByDate(indexEntry.commits, dateFilter).length : indexEntry.commits.length;
 
   const branches = [...inspection.localBranches, ...inspection.remoteBranches.filter(r => !r.symref)];
   const results = [];
@@ -316,15 +378,20 @@ export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, br
     let behind = null;
     let mergeBase = null;
     let mergedIntoBase = false;
+    let commitsInRange = null;
 
     if (resolvedBase && br.name !== resolvedBase) {
       try {
         const safeBase = assertSafeSingleGitRef(resolvedBase, 'base ref');
         const safeTarget = assertSafeSingleGitRef(br.fullName, 'branch');
-        const [abRes, mbRes] = await Promise.all([
+        const tasks = [
           git.exec(repoPath, ['rev-list', '--left-right', '--count', `${safeBase}...${safeTarget}`], { allowNonZero: true }),
           git.exec(repoPath, ['merge-base', safeBase, safeTarget], { allowNonZero: true })
-        ]);
+        ];
+        if (dateFilter?.active) {
+          tasks.push(git.exec(repoPath, ['rev-list', '--count', ...gitDateArgs, safeTarget], { allowNonZero: true }));
+        }
+        const [abRes, mbRes, rangeRes] = await Promise.all(tasks);
         if (abRes.exitCode === 0) {
           const [bStr, aStr] = abRes.stdout.trim().split(/\s+/);
           behind = Number(bStr) || 0;
@@ -334,16 +401,27 @@ export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, br
         if (mbRes.exitCode === 0) {
           mergeBase = mbRes.stdout.trim() || null;
         }
+        if (rangeRes && rangeRes.exitCode === 0) {
+          commitsInRange = Number(rangeRes.stdout.trim()) || 0;
+        }
       } catch { /* ignore */ }
     } else if (resolvedBase && br.name === resolvedBase) {
       ahead = 0;
       behind = 0;
       mergeBase = br.targetSha;
       mergedIntoBase = true;
+      if (dateFilter?.active) {
+        try {
+          const safeTarget = assertSafeSingleGitRef(br.fullName, 'branch');
+          const rangeRes = await git.exec(repoPath, ['rev-list', '--count', ...gitDateArgs, safeTarget], { allowNonZero: true });
+          if (rangeRes.exitCode === 0) commitsInRange = Number(rangeRes.stdout.trim()) || 0;
+        } catch { /* ignore */ }
+      }
     }
 
     const associatedMRs = (providerData?.mergeRequests || []).filter(mr =>
-      mr.sourceBranch === br.name || mr.targetBranch === br.name
+      (mr.sourceBranch === br.name || mr.targetBranch === br.name) &&
+      (!dateFilter?.active || isTimestampInRange(getIsoTimestamp(mr.mergedAt || mr.createdAt), dateFilter))
     );
 
     results.push({
@@ -366,6 +444,7 @@ export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, br
       behind,
       mergeBase,
       mergedIntoBase,
+      commitsInRange,
       mergeRequestsCount: associatedMRs.length,
       metadataNote: 'Tip and commit date are verified Git facts. Branch creation date is not stored by Git.'
     });
@@ -375,6 +454,8 @@ export async function analyzeBranches(indexEntry, repoPath, { baseRef = null, br
     baseRef: resolvedBase,
     defaultBranch: inspection.defaultBranch,
     defaultBranchSource: inspection.defaultBranchSource,
+    totalCommitsInRange,
+    dateFilter: formatDateFilterMeta(dateFilter),
     branches: results.sort((a, b) => {
       if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
       if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
@@ -392,10 +473,12 @@ export async function compareRefs(repoPath, refA, refB, {
   providerData = null,
   includePatchEquivalence = false,
   includeDiff = false,
-  maxCommits = 500
+  maxCommits = 500,
+  dateFilter = null
 } = {}) {
   const safeA = assertSafeSingleGitRef(refA, 'from ref');
   const safeB = assertSafeSingleGitRef(refB, 'to ref');
+  const fetchLimit = dateFilter?.active ? Math.max(maxCommits, 5000) : maxCommits;
 
   const [shaARes, shaBRes, mbRes] = await Promise.all([
     git.exec(repoPath, ['rev-parse', '--verify', `${safeA}^{commit}`]),
@@ -408,8 +491,8 @@ export async function compareRefs(repoPath, refA, refB, {
   const mergeBase = mbRes.exitCode === 0 ? mbRes.stdout.trim() : null;
 
   const [onlyARes, onlyBRes, numRes, statusRes] = await Promise.all([
-    git.exec(repoPath, ['log', `-n`, String(maxCommits), '--use-mailmap', `--format=${COMMIT_LOG_FORMAT}`, `${safeB}..${safeA}`]),
-    git.exec(repoPath, ['log', `-n`, String(maxCommits), '--use-mailmap', `--format=${COMMIT_LOG_FORMAT}`, `${safeA}..${safeB}`]),
+    git.exec(repoPath, ['log', `-n`, String(fetchLimit), '--use-mailmap', `--format=${COMMIT_LOG_FORMAT}`, `${safeB}..${safeA}`]),
+    git.exec(repoPath, ['log', `-n`, String(fetchLimit), '--use-mailmap', `--format=${COMMIT_LOG_FORMAT}`, `${safeA}..${safeB}`]),
     git.exec(repoPath, ['diff', '--numstat', '-z', '-M', safeA, safeB], { allowNonZero: true }),
     git.exec(repoPath, ['diff', '--name-status', '-z', '-M', safeA, safeB], { allowNonZero: true })
   ]);
@@ -432,8 +515,10 @@ export async function compareRefs(repoPath, refA, refB, {
       };
     }).filter(Boolean);
 
-  const exclusiveA = parseCommitList(onlyARes.stdout);
-  const exclusiveB = parseCommitList(onlyBRes.stdout);
+  const rawExclusiveA = parseCommitList(onlyARes.stdout);
+  const rawExclusiveB = parseCommitList(onlyBRes.stdout);
+  const exclusiveA = filterCommitsByDate(rawExclusiveA, dateFilter).slice(0, maxCommits);
+  const exclusiveB = filterCommitsByDate(rawExclusiveB, dateFilter).slice(0, maxCommits);
 
   // Shared count relative to merge base
   let sharedCount = 0;
@@ -464,7 +549,7 @@ export async function compareRefs(repoPath, refA, refB, {
 
   const configChanges = files.filter(f => CONFIG_FILE_PATTERN.test(f.path));
 
-  // Contributors in B (introduced since A)
+  // Contributors in B (introduced since A, honoring dateFilter)
   const contribMap = new Map();
   let mergeCommitCount = 0;
   for (const c of exclusiveB) {
@@ -527,6 +612,8 @@ export async function compareRefs(repoPath, refA, refB, {
     sharedCommitCount: sharedCount,
     exclusiveFrom: exclusiveA,
     exclusiveTo: exclusiveB,
+    unfilteredExclusiveFromCount: rawExclusiveA.length,
+    unfilteredCommitCount: rawExclusiveB.length,
     commits: exclusiveB, // Alias for release comparison view
     commitCount: exclusiveB.length,
     mergeCommitCount,
@@ -537,7 +624,8 @@ export async function compareRefs(repoPath, refA, refB, {
     directories: Array.from(dirMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([dir, churn]) => ({ dir, churn })),
     configChanges,
     patchEquivalence,
-    diff
+    diff,
+    dateFilter: formatDateFilterMeta(dateFilter)
   };
 }
 
@@ -547,9 +635,11 @@ export async function compareRefs(repoPath, refA, refB, {
 export async function computeContributorInsights(indexEntry, repoPath, {
   providerData = null,
   privacyMode = false,
-  sampleCommits = 250
+  sampleCommits = 250,
+  dateFilter = null
 } = {}) {
-  const { commits } = indexEntry;
+  const allCommits = indexEntry.commits;
+  const commits = filterCommitsByDate(allCommits, dateFilter);
   const map = new Map();
 
   for (const c of commits) {
@@ -584,6 +674,7 @@ export async function computeContributorInsights(indexEntry, repoPath, {
 
   // Attach provider MR counts if available
   for (const mr of (providerData?.mergeRequests || [])) {
+    if (dateFilter?.active && !isTimestampInRange(getIsoTimestamp(mr.mergedAt || mr.createdAt), dateFilter)) continue;
     const mrEmail = (mr.author?.email || '').toLowerCase();
     const mrName = (mr.author?.name || mr.author?.username || '').toLowerCase();
     for (const entry of map.values()) {
@@ -594,14 +685,28 @@ export async function computeContributorInsights(indexEntry, repoPath, {
     }
   }
 
-  // Sample recent commits to compute file ownership hints & collaboration pairs
+  // Sample recent commits (or matching non-merge commits when dateFilter is active)
+  // to compute file ownership hints & collaboration pairs
   const fileAuthors = new Map(); // file -> Map<authorKey, count>
+  let actualSampled = sampleCommits;
   try {
-    const logRes = await git.exec(repoPath, [
-      'log', `-n`, String(sampleCommits), '--use-mailmap', '--no-merges', '--name-only',
-      `--format=${RS}%aE${US}%aN`
-    ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
-    if (logRes.exitCode === 0) {
+    let logRes = null;
+    if (dateFilter?.active) {
+      const nonMergeShas = commits.filter(c => c.parents.length < 2).slice(0, sampleCommits).map(c => c.sha);
+      actualSampled = nonMergeShas.length;
+      if (nonMergeShas.length > 0) {
+        logRes = await git.exec(repoPath, [
+          'log', '--no-walk', '--stdin', '--use-mailmap', '--name-only',
+          `--format=${RS}%aE${US}%aN`
+        ], { stdin: nonMergeShas.join('\n') + '\n', allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
+      }
+    } else {
+      logRes = await git.exec(repoPath, [
+        'log', `-n`, String(sampleCommits), '--use-mailmap', '--no-merges', '--name-only',
+        `--format=${RS}%aE${US}%aN`
+      ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
+    }
+    if (logRes && logRes.exitCode === 0) {
       for (const block of logRes.stdout.split(RS)) {
         const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         if (lines.length < 2) continue;
@@ -656,9 +761,12 @@ export async function computeContributorInsights(indexEntry, repoPath, {
   return {
     contributors,
     collaborations,
+    totalCommits: commits.length,
+    totalIndexedCommits: allCommits.length,
     mailmapUsed: indexEntry.inspection.hasMailmap,
     privacyMode,
-    sampledCommits: sampleCommits,
+    sampledCommits: actualSampled,
+    dateFilter: formatDateFilterMeta(dateFilter),
     disclaimer: 'Commit counts and lines changed reflect repository activity only, not individual engineering productivity or impact.'
   };
 }

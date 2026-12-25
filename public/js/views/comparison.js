@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { renderDivergenceDiagram } from '../components/charts.js';
+import { buildDateQueryString, formatDateRangeLabel, hasDateFilter } from '../components/date-filter.js';
 import { mountDiffViewer } from '../components/diff-viewer.js';
 import { icon } from '../icons.js';
 import { store } from '../state.js';
@@ -73,15 +74,30 @@ export async function renderComparisonView(container, callbacks, { initialFrom =
       render();
     }));
 
-    container.querySelector('#cmp-run-btn')?.addEventListener('click', async () => {
-      fromRef = container.querySelector('#cmp-from').value.trim();
-      toRef = container.querySelector('#cmp-to').value.trim();
+    const runRefCompare = async () => {
+      const df = store.state.dateFilter || { since: null, until: null };
+      const dateFiltered = hasDateFilter(df);
+      fromRef = container.querySelector('#cmp-from')?.value.trim() || '';
+      toRef = container.querySelector('#cmp-to')?.value.trim() || '';
+      if (!fromRef || !toRef) return;
       const patchEq = container.querySelector('#cmp-patch-id').checked;
       const slot = container.querySelector('#cmp-results');
       slot.innerHTML = `<div class="skeleton" style="height:220px"></div>`;
       try {
-        const res = await api.get(`/api/repos/${repo.id}/compare?from=${encodeURIComponent(fromRef)}&to=${encodeURIComponent(toRef)}&diff=1${patchEq ? '&patchEquivalence=1' : ''}`);
+        const qs = buildDateQueryString(df, {
+          from: fromRef,
+          to: toRef,
+          diff: 1,
+          ...(patchEq ? { patchEquivalence: 1 } : {})
+        });
+        const res = await api.get(`/api/repos/${repo.id}/compare${qs}`);
         slot.innerHTML = `
+          ${dateFiltered ? `
+            <div class="callout info" style="margin-bottom:14px">
+              ${icon('filter', 15)}
+              <span>Commit lists and counts filtered to <strong>${escapeHtml(formatDateRangeLabel(df))}</strong> (${res.exclusiveFrom.length} / ${res.unfilteredExclusiveFromCount ?? res.exclusiveFrom.length} exclusive to ${escapeHtml(res.fromRef)}, ${res.exclusiveTo.length} / ${res.unfilteredCommitCount ?? res.exclusiveTo.length} exclusive to ${escapeHtml(res.toRef)}). Tree diff stats reflect the full endpoint difference.</span>
+            </div>
+          ` : ''}
           <div class="card" style="margin-bottom:14px">
             ${renderDivergenceDiagram({
               fromRef: res.fromRef,
@@ -105,13 +121,13 @@ export async function renderComparisonView(container, callbacks, { initialFrom =
 
           <div class="grid-2">
             <div class="card">
-              <div class="card-header"><h3 class="card-title">Exclusive to <code class="mono">${escapeHtml(res.fromRef)}</code> (${res.exclusiveFrom.length})</h3></div>
+              <div class="card-header"><h3 class="card-title">Exclusive to <code class="mono">${escapeHtml(res.fromRef)}</code> (${res.exclusiveFrom.length}${dateFiltered ? ` / ${res.unfilteredExclusiveFromCount ?? res.exclusiveFrom.length}` : ''})</h3></div>
               <div class="list-stack" style="max-height:240px;overflow-y:auto">
                 ${res.exclusiveFrom.length === 0 ? '<div class="card-subtitle">None.</div>' : res.exclusiveFrom.map(c => `<div class="list-row" data-cmp-sha="${escapeHtml(c.sha)}"><span class="sha-chip">${shortSha(c.sha, 7)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.subject)}</span></div>`).join('')}
               </div>
             </div>
             <div class="card">
-              <div class="card-header"><h3 class="card-title">Exclusive to <code class="mono">${escapeHtml(res.toRef)}</code> (${res.exclusiveTo.length})</h3></div>
+              <div class="card-header"><h3 class="card-title">Exclusive to <code class="mono">${escapeHtml(res.toRef)}</code> (${res.exclusiveTo.length}${dateFiltered ? ` / ${res.unfilteredCommitCount ?? res.exclusiveTo.length}` : ''})</h3></div>
               <div class="list-stack" style="max-height:240px;overflow-y:auto">
                 ${res.exclusiveTo.length === 0 ? '<div class="card-subtitle">None.</div>' : res.exclusiveTo.map(c => `<div class="list-row" data-cmp-sha="${escapeHtml(c.sha)}"><span class="sha-chip">${shortSha(c.sha, 7)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.subject)}</span></div>`).join('')}
               </div>
@@ -125,26 +141,41 @@ export async function renderComparisonView(container, callbacks, { initialFrom =
       } catch (err) {
         slot.innerHTML = `<div class="callout warn">${escapeHtml(err.message)}</div>`;
       }
-    });
+    };
 
-    container.querySelector('#cmp-run-repos-btn')?.addEventListener('click', async () => {
+    const runRepoCompare = async () => {
+      const df = store.state.dateFilter || { since: null, until: null };
+      const dateFiltered = hasDateFilter(df);
       const a = container.querySelector('#cmp-repo-a').value;
       const b = container.querySelector('#cmp-repo-b').value;
       const slot = container.querySelector('#cmp-results');
       slot.innerHTML = `<div class="skeleton" style="height:180px"></div>`;
       try {
-        const res = await api.post('/api/repos/compare-two', { repoAId: a, repoBId: b });
+        const res = await api.post('/api/repos/compare-two', {
+          repoAId: a,
+          repoBId: b,
+          since: df.since || undefined,
+          until: df.until || undefined
+        });
         slot.innerHTML = `
-          <div class="callout info" style="margin-bottom:14px">${icon('info', 14)}<span>${escapeHtml(res.note)}</span></div>
+          <div class="callout info" style="margin-bottom:14px">${icon('info', 14)}<span>${escapeHtml(res.note)}${dateFiltered ? ` Filtered to <strong>${escapeHtml(formatDateRangeLabel(df))}</strong>.` : ''}</span></div>
           <div class="kpi-grid">
             <div class="kpi-card"><div class="kpi-label">Shared Commits</div><div class="kpi-value">${formatNumber(res.sharedCount)}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Only in ${escapeHtml(res.repoA.name)}</div><div class="kpi-value">${formatNumber(res.exclusiveACount)}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Only in ${escapeHtml(res.repoB.name)}</div><div class="kpi-value">${formatNumber(res.exclusiveBCount)}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Only in ${escapeHtml(res.repoA.name)}</div><div class="kpi-value">${formatNumber(res.exclusiveACount)}</div>${dateFiltered ? `<div class="kpi-meta">${formatNumber(res.repoA.commitCount)} / ${formatNumber(res.repoA.totalCommitCount)} commits in range</div>` : ''}</div>
+            <div class="kpi-card"><div class="kpi-label">Only in ${escapeHtml(res.repoB.name)}</div><div class="kpi-value">${formatNumber(res.exclusiveBCount)}</div>${dateFiltered ? `<div class="kpi-meta">${formatNumber(res.repoB.commitCount)} / ${formatNumber(res.repoB.totalCommitCount)} commits in range</div>` : ''}</div>
           </div>
         `;
       } catch (err) {
         toast(err.message, 'error');
       }
+    };
+
+    container.querySelector('#cmp-run-btn')?.addEventListener('click', runRefCompare);
+    container.querySelector('#cmp-run-repos-btn')?.addEventListener('click', runRepoCompare);
+
+    callbacks.registerDateFilterHandler?.(() => {
+      if (mode === 'refs') runRefCompare();
+      else runRepoCompare();
     });
   };
 

@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { showContextMenu } from '../components/context-menu.js';
+import { filterCommitsByDateRange, formatDateRangeLabel, hasDateFilter } from '../components/date-filter.js';
 import { applySemanticZoom, buildDag, getAncestors, getDescendants, orderCommits } from '../graph/graph-engine.js';
 import { computeGraphLayout } from '../graph/layout-engine.js';
 import { GraphRenderer } from '../graph/renderer.js';
@@ -107,6 +108,12 @@ export async function renderGraphView(container, callbacks, {
     <div class="graph-body ${orientation === 'horizontal' ? 'orientation-horizontal' : 'orientation-vertical'}" id="gv-body">
       <div class="graph-stage" id="gv-stage">
         <canvas id="gv-canvas" class="graph-canvas" aria-label="Interactive Git commit graph"></canvas>
+        <div id="gv-empty-overlay" class="graph-empty-overlay hidden">
+          <div class="empty-state-icon">${icon('clock', 22)}</div>
+          <strong style="color:var(--text)" id="gv-empty-title">No commits match the active filters</strong>
+          <span class="card-subtitle" id="gv-empty-sub">Adjust the date/time or commit-type filter to view commits.</span>
+          <button class="btn btn-sm btn-primary" id="gv-empty-clear">Clear Date/Time Filter</button>
+        </div>
       </div>
       <div class="graph-minimap" id="gv-minimap-wrap" title="Click or drag to jump">
         <canvas id="gv-minimap"></canvas>
@@ -128,8 +135,12 @@ export async function renderGraphView(container, callbacks, {
   const minimapCanvas = container.querySelector('#gv-minimap');
   const hud = container.querySelector('#gv-hud');
   const clearLineageBtn = container.querySelector('#gv-clear-lineage');
+  const emptyOverlay = container.querySelector('#gv-empty-overlay');
+  const emptyTitle = container.querySelector('#gv-empty-title');
+  const emptyClearBtn = container.querySelector('#gv-empty-clear');
   const renderer = new GraphRenderer(canvas, minimapCanvas);
   activeRenderer = renderer;
+  emptyClearBtn?.addEventListener('click', () => callbacks.onClearDateFilter?.());
 
   // Fetch graph payload if not cached for this repo
   let graphData = store.state.graphData;
@@ -155,9 +166,11 @@ export async function renderGraphView(container, callbacks, {
   }
 
   const getFilteredCommits = () => {
-    if (typeFilter === 'all') return graphData.commits;
+    const df = store.state.dateFilter;
+    let base = hasDateFilter(df) ? filterCommitsByDateRange(graphData.commits, df) : graphData.commits;
+    if (typeFilter === 'all') return base;
     const tagShas = new Set((graphData.refs || []).filter(r => r.kind === 'tag').map(r => r.targetSha));
-    return graphData.commits.filter(c => {
+    return base.filter(c => {
       if (typeFilter === 'merge') return c.parents.length >= 2;
       if (typeFilter === 'octopus') return c.parents.length >= 3;
       if (typeFilter === 'tag') return tagShas.has(c.sha);
@@ -165,7 +178,7 @@ export async function renderGraphView(container, callbacks, {
     });
   };
 
-  const applyLayoutResult = (layout, layoutMs, displayedCount, rawCount) => {
+  const applyLayoutResult = (layout, layoutMs, displayedCount, filteredCount) => {
     currentLayout = layout;
     renderer.setLayout(layout, { headSha: graphData.headSha, resetView: false });
     renderer.setSelection({
@@ -173,10 +186,17 @@ export async function renderGraphView(container, callbacks, {
       lineageSet,
       searchMatchSet
     });
+    const df = store.state.dateFilter;
+    const totalAll = graphData.commits.length;
+    const dateActive = hasDateFilter(df);
     const mrNote = groupByMR && (!graphData.mergeRequests || graphData.mergeRequests.length === 0)
       ? ' · No provider MRs (showing Git merges)'
       : '';
-    hud.textContent = `${formatNumber(displayedCount)} of ${formatNumber(rawCount)} commits · ${layout.maxCol + 1} lanes · ${layoutMs}ms${mrNote}`;
+    const countLabel = dateActive || typeFilter !== 'all'
+      ? `${formatNumber(displayedCount)} shown (${formatNumber(filteredCount)} / ${formatNumber(totalAll)} matching)`
+      : `${formatNumber(displayedCount)} of ${formatNumber(totalAll)} commits`;
+    const dateNote = dateActive ? ` · ${formatDateRangeLabel(df)}` : '';
+    hud.textContent = `${countLabel} · ${layout.maxCol + 1} lanes · ${layoutMs}ms${dateNote}${mrNote}`;
 
     if (store.state.highlightSha) {
       renderer.focusSha(store.state.highlightSha);
@@ -185,6 +205,28 @@ export async function renderGraphView(container, callbacks, {
 
   const computeAndRender = () => {
     const filtered = getFilteredCommits();
+    const df = store.state.dateFilter;
+    const dateActive = hasDateFilter(df);
+
+    if (filtered.length === 0) {
+      ++workerSeq; // Invalidate any in-flight worker layout result
+      currentDag = buildDag([], graphData.refs, graphData.headSha, graphData.mergeRequests, graphData.defaultBranch);
+      currentLayout = { nodes: [], edges: [], maxCol: 0, width: 0, height: 0, orientation, metrics: { rowHeight: 32 } };
+      renderer.setLayout(currentLayout, { headSha: graphData.headSha, resetView: true });
+      if (emptyOverlay) {
+        emptyOverlay.classList.remove('hidden');
+        if (emptyTitle) {
+          emptyTitle.textContent = dateActive
+            ? `No commits found in ${formatDateRangeLabel(df)}`
+            : 'No commits match the active filter';
+        }
+        emptyClearBtn?.classList.toggle('hidden', !dateActive);
+      }
+      hud.textContent = `0 / ${formatNumber(graphData.commits.length)} commits${dateActive ? ` · ${formatDateRangeLabel(df)}` : ''}`;
+      return;
+    }
+
+    emptyOverlay?.classList.add('hidden');
     currentDag = buildDag(
       filtered,
       graphData.refs,
@@ -513,6 +555,11 @@ export async function renderGraphView(container, callbacks, {
   // Responsive ResizeObserver
   activeResizeObs = new ResizeObserver(() => renderer.resize());
   activeResizeObs.observe(container.querySelector('#gv-stage'));
+
+  callbacks.registerDateFilterHandler?.(() => {
+    renderer.resetZoom();
+    computeAndRender();
+  });
 
   computeAndRender();
 }

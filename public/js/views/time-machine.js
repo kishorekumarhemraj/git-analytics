@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { buildDateQueryString, filterCommitsByDateRange, formatDateRangeLabel, hasDateFilter } from '../components/date-filter.js';
 import { icon } from '../icons.js';
 import { store } from '../state.js';
 import { escapeHtml, formatBytes, formatDate, highlightCode, shortSha } from '../utils.js';
@@ -27,9 +28,51 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
   }
 
   // Chronological oldest -> newest for the slider
-  const commits = [...(graphData.commits || [])].sort((a, b) => a.commitTime - b.commitTime);
-  if (commits.length === 0) {
+  const allCommits = [...(graphData.commits || [])].sort((a, b) => a.commitTime - b.commitTime);
+  if (allCommits.length === 0) {
     container.innerHTML = `<div class="empty-state"><p>This repository has no commits yet.</p></div>`;
+    return;
+  }
+
+  let commits = hasDateFilter(store.state.dateFilter)
+    ? filterCommitsByDateRange(allCommits, store.state.dateFilter)
+    : allCommits;
+
+  const renderEmptyRange = () => {
+    stopPlay();
+    container.innerHTML = `
+      <div class="view-padded">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Repository Time Machine</h1>
+            <p class="view-subtitle">Inspect the exact repository tree and files at any historical commit - 100% read-only.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="empty-state" style="padding:36px 16px">
+            <div class="empty-state-icon">${icon('clock', 22)}</div>
+            <strong style="color:var(--text)">No commits found in ${escapeHtml(formatDateRangeLabel(store.state.dateFilter))}</strong>
+            <span class="card-subtitle">Adjust the date/time filter to scrub historical snapshots.</span>
+            <button class="btn btn-sm btn-primary" id="tm-clear-df">Clear Date/Time Filter</button>
+          </div>
+        </div>
+      </div>
+    `;
+    container.querySelector('#tm-clear-df')?.addEventListener('click', () => callbacks.onClearDateFilter?.());
+  };
+
+  let playing = false;
+  const stopPlay = () => {
+    playing = false;
+    clearInterval(tmTimer);
+    tmTimer = null;
+    const pb = container.querySelector('#tm-play');
+    if (pb) pb.innerHTML = `${icon('play', 12)} Play`;
+  };
+
+  if (commits.length === 0) {
+    renderEmptyRange();
+    callbacks.registerDateFilterHandler?.(() => renderTimeMachineView(container, callbacks, { initialSha }));
     return;
   }
 
@@ -40,7 +83,6 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
     if (found >= 0) idx = found;
   }
   let speedMs = 1400;
-  let playing = false;
   let currentPath = '';
   let selectedFile = null;
 
@@ -142,18 +184,26 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
 
   const loadSnapshot = async () => {
     const c = commits[idx];
+    if (!c) return;
+    const df = store.state.dateFilter || { since: null, until: null };
+    const dateFiltered = hasDateFilter(df);
     slider.value = String(idx);
     container.querySelector('#tm-sha').textContent = shortSha(c.sha, 8);
     container.querySelector('#tm-subject').textContent = c.subject;
     container.querySelector('#tm-date').textContent = `${c.authorName} · ${formatDate(c.commitDate, true)}`;
     const stepEl = container.querySelector('#tm-step-label');
-    if (stepEl) stepEl.textContent = `Step ${idx + 1} / ${commits.length}`;
+    if (stepEl) {
+      stepEl.textContent = dateFiltered
+        ? `Step ${idx + 1} / ${commits.length} (filtered from ${allCommits.length})`
+        : `Step ${idx + 1} / ${commits.length}`;
+    }
     container.querySelector('#tm-crumb').textContent = currentPath ? `/${currentPath}` : '/';
     upBtn.style.display = currentPath ? 'inline-flex' : 'none';
 
     try {
+      const tmQs = buildDateQueryString(df, { sha: c.sha });
       const [tm, treeData] = await Promise.all([
-        api.get(`/api/repos/${repo.id}/time-machine?sha=${encodeURIComponent(c.sha)}`),
+        api.get(`/api/repos/${repo.id}/time-machine${tmQs}`),
         currentPath
           ? api.get(`/api/repos/${repo.id}/tree?ref=${encodeURIComponent(c.sha)}&path=${encodeURIComponent(currentPath)}`)
           : Promise.resolve(null)
@@ -180,7 +230,7 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
       });
 
       container.querySelector('#tm-contrib-slot').innerHTML =
-        `<span class="badge badge-accent">${tm.totalReachableInIndex} reachable commits</span>` +
+        `<span class="badge badge-accent">${dateFiltered ? `${tm.totalReachableInRange ?? 0} in range / ${tm.totalReachableInIndex} reachable` : `${tm.totalReachableInIndex} reachable commits`}</span>` +
         (tm.contributors || []).map(x => `<span class="badge badge-neutral">${escapeHtml(x.name)} (${x.count})</span>`).join('');
 
       if (selectedFile) {
@@ -213,12 +263,6 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
     idx = commits.length - 1; loadSnapshot();
   });
 
-  const stopPlay = () => {
-    playing = false;
-    clearInterval(tmTimer);
-    tmTimer = null;
-    playBtn.innerHTML = `${icon('play', 12)} Play`;
-  };
   playBtn.addEventListener('click', () => {
     if (playing) { stopPlay(); return; }
     playing = true;
@@ -234,6 +278,20 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
     if (playing) { stopPlay(); playBtn.click(); }
   });
 
-  void callbacks;
+  callbacks.registerDateFilterHandler?.(() => {
+    stopPlay();
+    const nextCommits = hasDateFilter(store.state.dateFilter)
+      ? filterCommitsByDateRange(allCommits, store.state.dateFilter)
+      : allCommits;
+    if (nextCommits.length === 0) {
+      renderEmptyRange();
+      return;
+    }
+    commits = nextCommits;
+    slider.max = String(commits.length - 1);
+    idx = commits.length - 1;
+    loadSnapshot();
+  });
+
   loadSnapshot();
 }

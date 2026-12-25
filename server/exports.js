@@ -1,3 +1,5 @@
+import { formatDateFilterMeta } from './date-filter.js';
+
 /**
  * Secret-free export formatters (CSV, JSON, Markdown release reports).
  * Every export explicitly records repository scope, references, and generation time.
@@ -13,7 +15,8 @@ function csvCell(val) {
   return safe;
 }
 
-export function exportCommitsJson({ repo, inspection, commits, filterQuery = '', refsBySha = new Map(), privacyMode = false }) {
+export function exportCommitsJson({ repo, inspection, commits, filterQuery = '', dateFilter = null, refsBySha = new Map(), privacyMode = false }) {
+  const dfMeta = formatDateFilterMeta(dateFilter);
   return JSON.stringify({
     exportedBy: 'Git Analytics - Repository Evolution Explorer',
     exportedAt: new Date().toISOString(),
@@ -27,6 +30,7 @@ export function exportCommitsJson({ repo, inspection, commits, filterQuery = '',
     },
     scope: {
       filter: filterQuery || null,
+      dateFilter: dfMeta.active ? { since: dfMeta.since, until: dfMeta.until } : null,
       commitCount: commits.length,
       privacyMode
     },
@@ -44,13 +48,17 @@ export function exportCommitsJson({ repo, inspection, commits, filterQuery = '',
   }, null, 2);
 }
 
-export function exportMetricsCsv({ repo, overview, contributors, privacyMode = false }) {
+export function exportMetricsCsv({ repo, overview, contributors, privacyMode = false, dateFilter = null }) {
+  const dfMeta = formatDateFilterMeta(dateFilter || (overview.dateFilter?.active ? { active: true, since: overview.dateFilter.sinceTs, until: overview.dateFilter.untilTs } : null));
   const rows = [
     ['Section', 'Metric', 'Value', 'Notes']
   ];
   rows.push(['Repository', 'Name', repo.name, '']);
   rows.push(['Repository', 'Default Branch', overview.defaultBranch || 'Unknown', overview.defaultBranchSource || '']);
-  rows.push(['Repository', 'Indexed Commits', overview.totalCommits, overview.truncated ? 'Truncated index' : 'Complete available history']);
+  if (dfMeta.active) {
+    rows.push(['Scope', 'Date/Time Filter', `${dfMeta.since || 'beginning'} .. ${dfMeta.until || 'latest'}`, 'Filtered by committer timestamp (UTC ISO 8601)']);
+  }
+  rows.push(['Repository', 'Indexed Commits', overview.totalCommits, dfMeta.active ? `Filtered from ${overview.totalIndexedCommits ?? overview.totalCommits} indexed commits` : (overview.truncated ? 'Truncated index' : 'Complete available history')]);
   rows.push(['Repository', 'Local Branches', overview.localBranches, '']);
   rows.push(['Repository', 'Remote-Tracking Branches', overview.remoteBranches, '']);
   rows.push(['Repository', 'Git Merge Commits', overview.mergeCommits, 'Commits with >=2 parents']);
@@ -79,6 +87,9 @@ export function exportReleaseComparisonMarkdown({ repo, comparison }) {
     '',
     `- **Repository:** ${repo.name}`,
     `- **Generated:** ${new Date().toISOString()}`,
+    ...(comparison.dateFilter?.active
+      ? [`- **Date/Time filter:** ${comparison.dateFilter.since || 'beginning'} .. ${comparison.dateFilter.until || 'latest'} (filtered from ${comparison.unfilteredCommitCount ?? comparison.commitCount} commits)`]
+      : []),
     `- **Commits introduced:** ${comparison.commitCount}`,
     `- **Merge commits:** ${comparison.mergeCommitCount}`,
     `- **Merge requests:** ${comparison.mergeRequests?.length ? comparison.mergeRequests.length : 'Unavailable (no provider metadata)'}`,

@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { renderChurnChart } from '../components/charts.js';
+import { buildDateQueryString, formatDateRangeLabel, hasDateFilter } from '../components/date-filter.js';
 import { mountDiffViewer } from '../components/diff-viewer.js';
 import { icon } from '../icons.js';
 import { store } from '../state.js';
@@ -45,13 +46,22 @@ export async function renderFileEvolutionView(container, callbacks, { initialFil
     if (dl) dl.innerHTML = allFiles.slice(0, 600).map(f => `<option value="${escapeHtml(f)}"></option>`).join('');
   } catch { /* ignore */ }
 
+  let loadSeq = 0;
+
   const loadFile = async (filePath) => {
     const cleaned = (filePath || '').trim();
     if (!cleaned) return;
+    const reqId = ++loadSeq;
+    const df = store.state.dateFilter || { since: null, until: null };
+    const dateFiltered = hasDateFilter(df);
     content.innerHTML = `<div class="skeleton" style="height:240px"></div>`;
     try {
-      const priv = store.state.privacyMode ? '&privacy=1' : '';
-      const hist = await api.get(`/api/repos/${repo.id}/file-history?path=${encodeURIComponent(cleaned)}${priv}`);
+      const qs = buildDateQueryString(df, {
+        path: cleaned,
+        ...(store.state.privacyMode ? { privacy: 1 } : {})
+      });
+      const hist = await api.get(`/api/repos/${repo.id}/file-history${qs}`);
+      if (reqId !== loadSeq) return;
       const commits = hist.commits || [];
       let fromSha = commits.length >= 2 ? commits[1].sha : (commits[0]?.sha || '');
       let toSha = commits[0]?.sha || '';
@@ -66,27 +76,27 @@ export async function renderFileEvolutionView(container, callbacks, { initialFil
           <div class="card">
             <div class="card-header">
               <h2 class="card-title mono" style="font-size:12.5px">${escapeHtml(cleaned)}</h2>
-              <span class="badge badge-accent">${commits.length} commit${commits.length === 1 ? '' : 's'}</span>
+              <span class="badge badge-accent">${commits.length}${dateFiltered ? ` / ${hist.totalCommitsUnfiltered ?? commits.length}` : ''} commit${commits.length === 1 ? '' : 's'}</span>
             </div>
             <div style="margin-bottom:10px">
               <div class="inspector-section-title">Line Additions / Deletions Trend</div>
-              ${renderChurnChart(hist.churn)}
+              ${hist.churn?.length ? renderChurnChart(hist.churn) : `<div class="card-subtitle">No churn data in selected range.</div>`}
             </div>
             <div class="inspector-section-title">Contributors</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px">
-              ${(hist.contributors || []).map(c => `<span class="badge badge-neutral">${escapeHtml(c.name)} (${c.count})</span>`).join('')}
+              ${(hist.contributors || []).length === 0 ? `<span class="card-subtitle">None in selected range.</span>` : (hist.contributors || []).map(c => `<span class="badge badge-neutral">${escapeHtml(c.name)} (${c.count})</span>`).join('')}
             </div>
           </div>
 
           <div class="card">
             <div class="card-header"><h2 class="card-title">${icon('clock', 15)} Revision History</h2></div>
             <div class="list-stack" style="max-height:240px;overflow-y:auto">
-              ${commits.length === 0 ? `<div class="card-subtitle">No history found for this path.</div>` : commits.map(c => `
+              ${commits.length === 0 ? `<div class="card-subtitle">${dateFiltered ? `No revisions found in ${escapeHtml(formatDateRangeLabel(df))}.` : 'No history found for this path.'}</div>` : commits.map(c => `
                 <div class="list-row" data-fe-sha="${escapeHtml(c.sha)}" style="padding:6px 8px">
                   <span class="sha-chip">${shortSha(c.sha, 7)}</span>
                   <div style="flex:1;min-width:0">
                     <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${escapeHtml(c.subject)}</div>
-                    <div class="card-subtitle">${escapeHtml(c.authorName)} · ${formatDate(c.authorDate)} ${c.oldPath ? `· <span style="color:var(--amber)">renamed from ${escapeHtml(c.oldPath)}</span>` : ''}</div>
+                    <div class="card-subtitle">${escapeHtml(c.authorName)} · ${formatDate(c.commitDate || c.authorDate, dateFiltered)} ${c.oldPath ? `· <span style="color:var(--amber)">renamed from ${escapeHtml(c.oldPath)}</span>` : ''}</div>
                   </div>
                   <span class="mono" style="font-size:10.5px;color:var(--green)">+${c.additions}</span>
                   <span class="mono" style="font-size:10.5px;color:var(--red)">-${c.deletions}</span>
@@ -134,6 +144,9 @@ export async function renderFileEvolutionView(container, callbacks, { initialFil
 
   container.querySelector('#fe-load-btn')?.addEventListener('click', () => loadFile(input.value));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadFile(input.value); });
+  callbacks.registerDateFilterHandler?.(() => {
+    if (input.value.trim()) loadFile(input.value);
+  });
 
   if (initialFile) {
     loadFile(initialFile);

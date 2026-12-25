@@ -1,5 +1,6 @@
 import { api } from '../api.js';
 import { renderHorizontalBars } from '../components/charts.js';
+import { buildDateQueryString, formatDateRangeLabel, hasDateFilter } from '../components/date-filter.js';
 import { icon } from '../icons.js';
 import { store } from '../state.js';
 import { escapeHtml, formatDate, formatNumber, hashColor, initials } from '../utils.js';
@@ -11,19 +12,29 @@ export async function renderContributorsView(container) {
     return;
   }
 
+  let loadSeq = 0;
+
   const load = async () => {
+    const reqId = ++loadSeq;
+    const df = store.state.dateFilter || { since: null, until: null };
+    const filtered = hasDateFilter(df);
     container.innerHTML = `<div class="view-padded"><div class="skeleton" style="height:260px"></div></div>`;
     let res;
     try {
-      const priv = store.state.privacyMode ? '?privacy=1' : '';
-      res = await api.get(`/api/repos/${repo.id}/contributors${priv}`);
+      const qs = buildDateQueryString(df, store.state.privacyMode ? { privacy: 1 } : {});
+      res = await api.get(`/api/repos/${repo.id}/contributors${qs}`);
     } catch (err) {
+      if (reqId !== loadSeq) return;
       container.innerHTML = `<div class="view-padded"><div class="callout warn">${escapeHtml(err.message)}</div></div>`;
       return;
     }
+    if (reqId !== loadSeq || store.state.activeView !== 'contributors' || store.state.activeRepo?.id !== repo.id) return;
 
     const contributors = res.contributors || [];
     const collaborations = res.collaborations || [];
+    const commitSummary = filtered
+      ? `${formatNumber(res.totalCommits)} / ${formatNumber(res.totalIndexedCommits)} commits (${escapeHtml(formatDateRangeLabel(df))})`
+      : `${formatNumber(res.totalCommits ?? 0)} commits`;
 
     container.innerHTML = `
       <div class="view-padded">
@@ -32,6 +43,7 @@ export async function renderContributorsView(container) {
             <h1 class="view-title">Contributor Insights</h1>
             <p class="view-subtitle">
               ${contributors.length} contributor${contributors.length === 1 ? '' : 's'}
+              · ${commitSummary}
               · ${res.mailmapUsed ? '<span style="color:var(--green)">.mailmap identity normalization active</span>' : 'No .mailmap file detected'}
             </p>
           </div>
@@ -45,6 +57,14 @@ export async function renderContributorsView(container) {
           <span>${escapeHtml(res.disclaimer)}</span>
         </div>
 
+        ${contributors.length === 0 ? `
+          <div class="card">
+            <div class="empty-state" style="padding:32px 16px">
+              <div class="empty-state-icon">${icon('users', 22)}</div>
+              <strong style="color:var(--text)">No contributor activity in ${escapeHtml(formatDateRangeLabel(df))}</strong>
+            </div>
+          </div>
+        ` : `
         <div class="grid-2">
           <div class="card">
             <div class="card-header"><h2 class="card-title">${icon('users', 15)} Commit Activity Distribution</h2></div>
@@ -53,7 +73,7 @@ export async function renderContributorsView(container) {
           <div class="card">
             <div class="card-header">
               <h2 class="card-title">${icon('layers', 15)} Shared File Collaboration</h2>
-              <span class="card-subtitle">Recent ${res.sampledCommits} commits</span>
+              <span class="card-subtitle">${filtered ? `${res.sampledCommits} matching commit${res.sampledCommits === 1 ? '' : 's'}` : `Recent ${res.sampledCommits} commits`}</span>
             </div>
             ${collaborations.length === 0
               ? `<div class="card-subtitle">No multi-author file overlap detected in sampled window.</div>`
@@ -93,6 +113,7 @@ export async function renderContributorsView(container) {
             </tbody>
           </table>
         </div>
+        `}
       </div>
     `;
 
@@ -109,5 +130,6 @@ export async function renderContributorsView(container) {
     });
   };
 
+  callbacks.registerDateFilterHandler?.(load);
   load();
 }

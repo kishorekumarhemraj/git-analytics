@@ -1,4 +1,5 @@
 import { api } from '../api.js';
+import { buildDateQueryString, formatDateRangeLabel, hasDateFilter, isIsoInDateRange } from '../components/date-filter.js';
 import { icon } from '../icons.js';
 import { store } from '../state.js';
 import { escapeHtml, formatDate, shortSha, toast } from '../utils.js';
@@ -25,7 +26,12 @@ export async function renderMergeRequestsView(container, callbacks) {
   let stateFilter = 'all';
 
   const render = () => {
-    const filtered = stateFilter === 'all' ? mrs : mrs.filter(m => m.state === stateFilter);
+    const df = store.state.dateFilter || { since: null, until: null };
+    const dateFiltered = hasDateFilter(df);
+    const dateScopedMRs = dateFiltered
+      ? mrs.filter(m => isIsoInDateRange(m.mergedAt || m.createdAt, df))
+      : mrs;
+    const filtered = stateFilter === 'all' ? dateScopedMRs : dateScopedMRs.filter(m => m.state === stateFilter);
 
     container.innerHTML = `
       <div class="view-padded">
@@ -34,7 +40,7 @@ export async function renderMergeRequestsView(container, callbacks) {
             <h1 class="view-title">Merge Requests &amp; Pull Requests</h1>
             <p class="view-subtitle">
               ${data
-                ? `Synced from <strong>${escapeHtml(data.providerType)}</strong> (${escapeHtml(data.repoSlug)}) · ${mrs.length} request${mrs.length === 1 ? '' : 's'}`
+                ? `Synced from <strong>${escapeHtml(data.providerType)}</strong> (${escapeHtml(data.repoSlug)}) · ${dateScopedMRs.length}${dateFiltered ? ` of ${mrs.length}` : ''} request${dateScopedMRs.length === 1 ? '' : 's'}${dateFiltered ? ` (${escapeHtml(formatDateRangeLabel(df))})` : ''}`
                 : 'Provider integration optional - never assumes every Git merge corresponds to a merge request.'}
             </p>
           </div>
@@ -68,10 +74,10 @@ export async function renderMergeRequestsView(container, callbacks) {
         ` : `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;flex-wrap:wrap">
             <div class="segmented">
-              <button data-mr-state="all" class="${stateFilter === 'all' ? 'active' : ''}">All (${mrs.length})</button>
-              <button data-mr-state="open" class="${stateFilter === 'open' ? 'active' : ''}">Open (${mrs.filter(m => m.state === 'open').length})</button>
-              <button data-mr-state="merged" class="${stateFilter === 'merged' ? 'active' : ''}">Merged (${mrs.filter(m => m.state === 'merged').length})</button>
-              <button data-mr-state="closed" class="${stateFilter === 'closed' ? 'active' : ''}">Closed (${mrs.filter(m => m.state === 'closed').length})</button>
+              <button data-mr-state="all" class="${stateFilter === 'all' ? 'active' : ''}">All (${dateScopedMRs.length})</button>
+              <button data-mr-state="open" class="${stateFilter === 'open' ? 'active' : ''}">Open (${dateScopedMRs.filter(m => m.state === 'open').length})</button>
+              <button data-mr-state="merged" class="${stateFilter === 'merged' ? 'active' : ''}">Merged (${dateScopedMRs.filter(m => m.state === 'merged').length})</button>
+              <button data-mr-state="closed" class="${stateFilter === 'closed' ? 'active' : ''}">Closed (${dateScopedMRs.filter(m => m.state === 'closed').length})</button>
             </div>
           </div>
           <div class="data-table-wrap">
@@ -148,15 +154,17 @@ export async function renderMergeRequestsView(container, callbacks) {
     });
 
     if (!data) {
-      api.get(`/api/repos/${repo.id}/graph?limit=1500`).then(g => {
+      const qs = buildDateQueryString(df, { limit: dateFiltered ? 5000 : 1500 });
+      api.get(`/api/repos/${repo.id}/graph${qs}`).then(g => {
         const slot = container.querySelector('#mr-fallback-merges');
         if (!slot) return;
-        const merges = (g.commits || []).filter(c => c.parents.length >= 2).slice(0, 20);
+        const merges = (g.commits || []).filter(c => c.parents.length >= 2);
         if (merges.length === 0) {
-          slot.innerHTML = `<div class="card-subtitle">No merge commits found in indexed history.</div>`;
+          slot.innerHTML = `<div class="card-subtitle">${dateFiltered ? `No merge commits found in ${escapeHtml(formatDateRangeLabel(df))}.` : 'No merge commits found in indexed history.'}</div>`;
           return;
         }
-        slot.innerHTML = `<div class="list-stack">${merges.map(c => `
+        slot.innerHTML = `<div class="card-subtitle" style="margin-bottom:8px">${merges.length} merge commit${merges.length === 1 ? '' : 's'}${dateFiltered ? ` in ${escapeHtml(formatDateRangeLabel(df))}` : ''}${merges.length > 20 ? ' (showing latest 20)' : ''}</div>` +
+          `<div class="list-stack">${merges.slice(0, 20).map(c => `
           <div class="list-row" data-m-sha="${escapeHtml(c.sha)}">
             <span class="sha-chip">${shortSha(c.sha, 7)}</span>
             <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.subject)}</span>
@@ -169,5 +177,6 @@ export async function renderMergeRequestsView(container, callbacks) {
     }
   };
 
+  callbacks.registerDateFilterHandler?.(render);
   render();
 }

@@ -31,7 +31,13 @@ describe('client-side router', () => {
     assert.equal(pCmp.opts.initialFrom, 'v1.0.0');
     assert.equal(pCmp.opts.initialTo, 'v2.0.0');
 
-    // Settings URL omits repo param
-    assert.equal(buildRouteUrl('settings', {}, 'repo1'), '/settings');
+    // Settings URL omits repo and date filter params
+    assert.equal(buildRouteUrl('settings', { since: '2026-01-15T10:00:00Z' }, 'repo1'), '/settings');
+
+    // Date/time filter round-trips across repo views
+    const uOv = buildRouteUrl('overview', { since: '2026-01-15T10:00:00Z', until: '2026-02-01T12:30:00Z' }, 'repo1');
+    const pOv = parseRoute('/overview', uOv.split('?')[1]);
+    assert.equal(pOv.opts.since, '2026-01-15T10:00:00Z');
+    assert.equal(pOv.opts.until, '2026-02-01T12:30:00Z');
   });
 });

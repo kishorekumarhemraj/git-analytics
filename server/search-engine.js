@@ -1,3 +1,11 @@
+import {
+  formatDateFilterMeta,
+  getCommitTimestamp,
+  getIsoTimestamp,
+  isTimestampInRange,
+  mergeDateBounds,
+  parseDateTimeBound
+} from './date-filter.js';
 import { git } from './git-executor.js';
 import { assertSafeGitRef, assertSafeRepoFilePath } from './security.js';
 
@@ -56,14 +64,14 @@ export function parseSearchQuery(rawQuery) {
           break;
         case 'after':
         case 'since': {
-          const ts = Date.parse(val);
-          if (!Number.isNaN(ts)) filters.after = Math.floor(ts / 1000);
+          const ts = parseDateTimeBound(val, 'since', { allowLoose: true });
+          if (ts !== null && !Number.isNaN(ts)) filters.after = ts;
           break;
         }
         case 'before':
         case 'until': {
-          const ts = Date.parse(val);
-          if (!Number.isNaN(ts)) filters.before = Math.floor(ts / 1000) + 86399;
+          const ts = parseDateTimeBound(val, 'until', { allowLoose: true });
+          if (ts !== null && !Number.isNaN(ts)) filters.before = ts;
           break;
         }
         default:
@@ -82,11 +90,17 @@ export function parseSearchQuery(rawQuery) {
  */
 export async function executeSearch(indexEntry, repoPath, rawQuery, {
   providerData = null,
-  limit = 100
+  limit = 100,
+  dateFilter = null
 } = {}) {
   const started = performance.now();
   const filters = parseSearchQuery(rawQuery);
-  const { commits, refsBySha, inspection } = indexEntry;
+  const { commits, refsBySha, inspection, shaIndex } = indexEntry;
+
+  const effectiveDate = mergeDateBounds(
+    { since: filters.after, until: filters.before },
+    dateFilter
+  );
 
   const hasFilters =
     filters.text.length > 0 ||
@@ -97,13 +111,13 @@ export async function executeSearch(indexEntry, repoPath, rawQuery, {
     filters.types.length > 0 ||
     filters.files.length > 0 ||
     filters.mrs.length > 0 ||
-    filters.after !== null ||
-    filters.before !== null;
+    effectiveDate.active;
 
   if (!hasFilters) {
     return {
       query: rawQuery,
       filters,
+      dateFilter: formatDateFilterMeta(effectiveDate),
       durationMs: 0,
       totalMatches: 0,
       commits: [],
@@ -190,7 +204,8 @@ export async function executeSearch(indexEntry, repoPath, rawQuery, {
       String(mr.number).includes(t) ||
       (mr.sourceBranch || '').toLowerCase().includes(t)
     );
-    if (matchesNumber && matchesAuthor && matchesText) {
+    const matchesDate = !effectiveDate.active || isTimestampInRange(getIsoTimestamp(mr.mergedAt || mr.createdAt), effectiveDate);
+    if (matchesNumber && matchesAuthor && matchesText && matchesDate) {
       matchingMRs.push(mr);
     }
   }
@@ -214,8 +229,7 @@ export async function executeSearch(indexEntry, repoPath, rawQuery, {
     if (releaseShaSet && !releaseShaSet.has(c.sha)) continue;
     if (mrShaSet && !mrShaSet.has(c.sha)) continue;
 
-    if (filters.after !== null && c.commitTime < filters.after) continue;
-    if (filters.before !== null && c.commitTime > filters.before) continue;
+    if (effectiveDate.active && !isTimestampInRange(getCommitTimestamp(c), effectiveDate)) continue;
 
     if (filters.authors.length > 0) {
       const aName = c.authorName.toLowerCase();
@@ -265,6 +279,17 @@ export async function executeSearch(indexEntry, repoPath, rawQuery, {
   if (filters.text.length > 0 || filters.tags.length > 0) {
     for (const r of inspection.allRefs) {
       if (r.kind === 'stash' || r.symref) continue;
+      if (effectiveDate.active) {
+        const refTs = r.kind === 'tag'
+          ? getIsoTimestamp(r.taggerDate || r.creatorDate)
+          : null;
+        if (refTs !== null) {
+          if (!isTimestampInRange(refTs, effectiveDate)) continue;
+        } else {
+          const idx = shaIndex.get(r.targetSha);
+          if (idx === undefined || !isTimestampInRange(getCommitTimestamp(commits[idx]), effectiveDate)) continue;
+        }
+      }
       const nameLow = r.name.toLowerCase();
       const hit = filters.text.some(q => nameLow.includes(q)) || filters.tags.some(q => r.kind === 'tag' && nameLow.includes(q));
       if (hit && matchingRefs.length < 30) {
@@ -280,15 +305,19 @@ export async function executeSearch(indexEntry, repoPath, rawQuery, {
   }
 
   // Matching releases
-  const matchingReleases = providerReleases.filter(rel =>
-    filters.releases.length > 0
+  const matchingReleases = providerReleases.filter(rel => {
+    if (effectiveDate.active && !isTimestampInRange(getIsoTimestamp(rel.publishedAt || rel.createdAt), effectiveDate)) {
+      return false;
+    }
+    return filters.releases.length > 0
       ? filters.releases.some(q => (rel.tagName || '').toLowerCase().includes(q) || (rel.name || '').toLowerCase().includes(q))
-      : filters.text.length > 0 && filters.text.some(q => (rel.tagName || '').toLowerCase().includes(q) || (rel.name || '').toLowerCase().includes(q))
-  ).slice(0, 20);
+      : filters.text.length > 0 && filters.text.some(q => (rel.tagName || '').toLowerCase().includes(q) || (rel.name || '').toLowerCase().includes(q));
+  }).slice(0, 20);
 
   return {
     query: rawQuery,
     filters,
+    dateFilter: formatDateFilterMeta(effectiveDate),
     durationMs: Math.round((performance.now() - started) * 100) / 100,
     totalMatches,
     commits: matchedCommits,

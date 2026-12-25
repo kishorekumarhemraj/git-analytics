@@ -998,3 +998,96 @@
   color: var(--accent-hover);
   border-bottom-color: var(--accent);
 }
+
+/* Global Date/Time Commit Filter Bar */
+.date-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 14px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 15;
+}
+.df-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.df-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.df-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.df-field-lbl {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.df-input {
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  outline: none;
+  color-scheme: dark;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+[data-theme="light"] .df-input {
+  color-scheme: light;
+}
+.df-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.df-presets button {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.df-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.df-count-badge {
+  font-size: 11px;
+  padding: 3px 9px;
+}
+.graph-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: var(--canvas-bg);
+  color: var(--text-secondary);
+  z-index: 6;
+}
+.graph-empty-overlay.hidden {
+  display: none;
+}

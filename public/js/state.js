@@ -38,6 +38,8 @@ export const store = {
     privacyMode: Boolean(persisted.privacyMode),
     fullscreenGraph: false,
     globalFilter: '',
+    dateFilter: { since: null, until: null },
+    dateFilterSummary: null,
     graphData: null,
     overviewData: null,
     highlightSha: null,

@@ -21,6 +21,15 @@ import {
   inspectCommit
 } from './analytics.js';
 import { RepositoryCache } from './cache.js';
+import {
+  buildGitDateArgs,
+  filterCommitsByDate,
+  formatDateFilterMeta,
+  getCommitTimestamp,
+  getIsoTimestamp,
+  isTimestampInRange,
+  parseDateFilterParams
+} from './date-filter.js';
 import { ensureDemoRepo } from './demo-generator.js';
 import {
   exportCommitsJson,
@@ -338,19 +347,23 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
             indexer.ensureIndexed(repoA.id),
             indexer.ensureIndexed(repoB.id)
           ]);
-          const setA = new Set(idxA.commits.map(c => c.sha));
-          const setB = new Set(idxB.commits.map(c => c.sha));
-          const shared = idxA.commits.filter(c => setB.has(c.sha));
-          const onlyA = idxA.commits.filter(c => !setB.has(c.sha));
-          const onlyB = idxB.commits.filter(c => !setA.has(c.sha));
+          const dateFilter = parseDateFilterParams(body);
+          const commitsA = filterCommitsByDate(idxA.commits, dateFilter);
+          const commitsB = filterCommitsByDate(idxB.commits, dateFilter);
+          const setA = new Set(commitsA.map(c => c.sha));
+          const setB = new Set(commitsB.map(c => c.sha));
+          const shared = commitsA.filter(c => setB.has(c.sha));
+          const onlyA = commitsA.filter(c => !setB.has(c.sha));
+          const onlyB = commitsB.filter(c => !setA.has(c.sha));
           return sendJson(res, 200, {
-            repoA: { id: repoA.id, name: repoA.name, commitCount: idxA.commits.length, branch: idxA.inspection.currentBranch },
-            repoB: { id: repoB.id, name: repoB.name, commitCount: idxB.commits.length, branch: idxB.inspection.currentBranch },
+            repoA: { id: repoA.id, name: repoA.name, commitCount: commitsA.length, totalCommitCount: idxA.commits.length, branch: idxA.inspection.currentBranch },
+            repoB: { id: repoB.id, name: repoB.name, commitCount: commitsB.length, totalCommitCount: idxB.commits.length, branch: idxB.inspection.currentBranch },
             sharedCount: shared.length,
             exclusiveA: onlyA.slice(0, 200),
             exclusiveB: onlyB.slice(0, 200),
             exclusiveACount: onlyA.length,
             exclusiveBCount: onlyB.length,
+            dateFilter: formatDateFilterMeta(dateFilter),
             note: 'Comparison uses exact commit object ID identity.'
           });
         }
@@ -391,15 +404,55 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
             return sendJson(res, 200, indexer.getJobStatus(repoId));
           }
 
+          // Fast commit count for any date/time window (works on 100k+ indexed repos)
+          if (method === 'GET' && sub === 'commit-count') {
+            const { indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
+            const filtered = filterCommitsByDate(indexEntry.commits, dateFilter);
+            let mergeCommits = 0;
+            let firstCommit = null;
+            let latestCommit = null;
+            const authors = new Set();
+            for (let i = 0; i < filtered.length; i++) {
+              const c = filtered[i];
+              if (c.parents.length >= 2) mergeCommits++;
+              authors.add((c.authorEmail || c.authorName || 'unknown').toLowerCase());
+              if (!firstCommit || c.commitTime < firstCommit.commitTime) firstCommit = c;
+              if (!latestCommit || c.commitTime > latestCommit.commitTime) latestCommit = c;
+            }
+            let overallLatestDate = null;
+            let overallFirstDate = null;
+            for (let i = 0; i < indexEntry.commits.length; i++) {
+              const c = indexEntry.commits[i];
+              if (!overallLatestDate || c.commitTime > overallLatestDate.commitTime) overallLatestDate = c;
+              if (!overallFirstDate || c.commitTime < overallFirstDate.commitTime) overallFirstDate = c;
+            }
+            return sendJson(res, 200, {
+              count: filtered.length,
+              totalIndexed: indexEntry.commits.length,
+              totalRepoCommits: indexEntry.inspection.commitCount,
+              mergeCommits,
+              contributors: authors.size,
+              firstCommitDate: firstCommit?.commitDate || null,
+              latestCommitDate: latestCommit?.commitDate || null,
+              repoFirstCommitDate: overallFirstDate?.commitDate || null,
+              repoLatestCommitDate: overallLatestDate?.commitDate || null,
+              truncated: indexEntry.truncated,
+              dateFilter: formatDateFilterMeta(dateFilter)
+            });
+          }
+
           // Overview
           if (method === 'GET' && sub === 'overview') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const providerData = providerManager.getCachedData(repoId);
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
             const overview = computeOverview(indexEntry, {
               providerData,
               branchCategories: repoManager.getBranchCategories(),
-              privacyMode
+              privacyMode,
+              dateFilter
             });
             const detectedProvider = providerManager.detectForRepo(indexEntry.inspection);
             return sendJson(res, 200, { repo, overview, detectedProvider });
@@ -407,19 +460,30 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
 
           // File hotspots for overview
           if (method === 'GET' && sub === 'hotspots') {
-            const repo = repoManager.getRepo(repoId);
-            if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
+            const dateFilter = parseDateFilterParams(url.searchParams);
+            let repo;
+            let indexEntry = null;
+            if (dateFilter.active) {
+              const loaded = await requireRepoAndIndex(repoId);
+              repo = loaded.repo;
+              indexEntry = loaded.indexEntry;
+            } else {
+              repo = repoManager.getRepo(repoId);
+              if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
+            }
             const limit = Math.min(Number(url.searchParams.get('limit') || 300), 2000);
-            const hotspots = await computeFileHotspots(repo.path, { limitCommits: limit });
+            const hotspots = await computeFileHotspots(repo.path, { limitCommits: limit, indexEntry, dateFilter });
             return sendJson(res, 200, hotspots);
           }
 
           // Graph commits & refs (supports pagination/progressive loading for 100k+ repos)
           if (method === 'GET' && sub === 'graph') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
+            const filteredCommits = filterCommitsByDate(indexEntry.commits, dateFilter);
             const offset = Math.max(0, Number(url.searchParams.get('offset') || 0));
             const limit = Math.min(Math.max(1, Number(url.searchParams.get('limit') || 15000)), 100000);
-            const slice = indexEntry.commits.slice(offset, offset + limit);
+            const slice = filteredCommits.slice(offset, offset + limit);
             const providerData = providerManager.getCachedData(repoId);
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
 
@@ -431,12 +495,14 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
 
             return sendJson(res, 200, {
               repo,
-              totalCommits: indexEntry.commits.length,
+              totalCommits: filteredCommits.length,
+              totalUnfilteredCommits: indexEntry.commits.length,
               totalRepoCommits: indexEntry.inspection.commitCount,
               offset,
               limit,
-              hasMore: offset + limit < indexEntry.commits.length,
+              hasMore: offset + limit < filteredCommits.length,
               truncated: indexEntry.truncated,
+              dateFilter: formatDateFilterMeta(dateFilter),
               headSha: indexEntry.inspection.headSha,
               currentBranch: indexEntry.inspection.currentBranch,
               detachedHead: indexEntry.inspection.detachedHead,
@@ -481,10 +547,26 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Tags & Releases
           if (method === 'GET' && sub === 'tags') {
             const { indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const providerData = providerManager.getCachedData(repoId);
+            const tags = dateFilter.active
+              ? indexEntry.inspection.tags.filter(t => {
+                  const ts = getIsoTimestamp(t.taggerDate || t.creatorDate);
+                  if (ts !== null) return isTimestampInRange(ts, dateFilter);
+                  const idx = indexEntry.shaIndex.get(t.targetSha);
+                  return idx !== undefined ? isTimestampInRange(getCommitTimestamp(indexEntry.commits[idx]), dateFilter) : false;
+                })
+              : indexEntry.inspection.tags;
+            const providerReleases = dateFilter.active
+              ? (providerData?.releases || []).filter(r => isTimestampInRange(getIsoTimestamp(r.publishedAt || r.createdAt), dateFilter))
+              : (providerData?.releases || []);
+            const commitsInRange = dateFilter.active ? filterCommitsByDate(indexEntry.commits, dateFilter).length : indexEntry.commits.length;
             return sendJson(res, 200, {
-              tags: indexEntry.inspection.tags,
-              providerReleases: providerData?.releases || [],
+              tags,
+              totalTagsUnfiltered: indexEntry.inspection.tags.length,
+              providerReleases,
+              commitsInRange,
+              dateFilter: formatDateFilterMeta(dateFilter),
               providerConnected: Boolean(providerData),
               providerType: providerData?.providerType || null
             });
@@ -493,12 +575,14 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Branches exploration
           if (method === 'GET' && sub === 'branches') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const baseRef = url.searchParams.get('base') || null;
             const providerData = providerManager.getCachedData(repoId);
             const result = await analyzeBranches(indexEntry, repo.path, {
               baseRef,
               branchCategories: repoManager.getBranchCategories(),
-              providerData
+              providerData,
+              dateFilter
             });
             return sendJson(res, 200, result);
           }
@@ -506,15 +590,17 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Contributors insights
           if (method === 'GET' && sub === 'contributors') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const providerData = providerManager.getCachedData(repoId);
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
-            const result = await computeContributorInsights(indexEntry, repo.path, { providerData, privacyMode });
+            const result = await computeContributorInsights(indexEntry, repo.path, { providerData, privacyMode, dateFilter });
             return sendJson(res, 200, result);
           }
 
           // Compare two refs/commits/tags
           if (method === 'GET' && sub === 'compare') {
             const { repo } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const fromRef = url.searchParams.get('from');
             const toRef = url.searchParams.get('to');
             if (!fromRef || !toRef) return sendJson(res, 400, { error: 'Both "from" and "to" references are required' });
@@ -524,7 +610,8 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
             const result = await compareRefs(repo.path, fromRef, toRef, {
               providerData,
               includePatchEquivalence: includePatch,
-              includeDiff
+              includeDiff,
+              dateFilter
             });
             return sendJson(res, 200, result);
           }
@@ -532,10 +619,11 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Global search
           if (method === 'GET' && sub === 'search') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const q = url.searchParams.get('q') || '';
             const limit = Math.min(Number(url.searchParams.get('limit') || 100), 500);
             const providerData = providerManager.getCachedData(repoId);
-            const result = await executeSearch(indexEntry, repo.path, q, { providerData, limit });
+            const result = await executeSearch(indexEntry, repo.path, q, { providerData, limit, dateFilter });
             return sendJson(res, 200, result);
           }
 
@@ -596,21 +684,33 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           if (method === 'GET' && sub === 'file-history') {
             const repo = repoManager.getRepo(repoId);
             if (!repo) return sendJson(res, 404, { error: 'Repository not found' });
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const filePath = assertSafeRepoFilePath(url.searchParams.get('path') || '');
             if (!filePath) return sendJson(res, 400, { error: 'File path required' });
             const ref = assertSafeSingleGitRef(url.searchParams.get('ref') || 'HEAD', 'ref');
+            const historyLimit = dateFilter.active ? '5000' : '150';
 
             const metaRes = await git.exec(repo.path, [
-              'log', '--follow', '-n', '150', '--use-mailmap', '--name-status', '-M',
-              `--format=${RS}%H${US}%aN${US}%aE${US}%aI${US}%ct${US}%s`,
+              'log', '--follow', '-n', historyLimit, '--use-mailmap', '--name-status', '-M',
+              `--format=${RS}%H${US}%aN${US}%aE${US}%aI${US}%ct${US}%cI${US}%s`,
               ref, '--', filePath
             ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
 
             if (metaRes.exitCode !== 0) {
-              return sendJson(res, 200, { path: filePath, ref, commits: [], churn: [], renamesDetected: false, renameNote: 'Git rename detection (git log --follow -M) is heuristic based on content similarity.', contributors: [] });
+              return sendJson(res, 200, {
+                path: filePath,
+                ref,
+                commits: [],
+                totalCommitsUnfiltered: 0,
+                churn: [],
+                renamesDetected: false,
+                renameNote: 'Git rename detection (git log --follow -M) is heuristic based on content similarity.',
+                contributors: [],
+                dateFilter: formatDateFilterMeta(dateFilter)
+              });
             }
 
-            const commits = [];
+            const allCommits = [];
             let renamesDetected = false;
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
 
@@ -618,7 +718,7 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
               const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
               if (lines.length === 0) continue;
               const f = lines[0].split(US);
-              if (f.length < 6) continue;
+              if (f.length < 7) continue;
               const sha = f[0];
               const statusLine = lines[1] || '';
               const isRename = /^R\d*/.test(statusLine);
@@ -630,27 +730,32 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
                 oldPath = parts[1] || null;
                 curPath = parts[2] || filePath;
               }
-              commits.push({
+              allCommits.push({
                 sha,
                 authorName: f[1],
                 authorEmail: privacyMode ? '' : f[2],
                 authorDate: f[3],
                 commitTime: Number(f[4]) || 0,
-                subject: f[5],
+                commitDate: f[5],
+                subject: f[6],
                 status: isRename ? 'renamed' : (statusLine.startsWith('A') ? 'added' : statusLine.startsWith('D') ? 'deleted' : 'modified'),
                 oldPath,
                 filePathAtCommit: curPath
               });
             }
 
+            const commits = filterCommitsByDate(allCommits, dateFilter).slice(0, 500);
+
             // Fetch line churn stats per file reliably using NUL-delimited numstat (-z)
             let runningChurn = [];
             if (commits.length > 0) {
-              const churnRes = await git.exec(repo.path, [
+              const churnArgs = [
                 'log', '--follow', '-n', '60', '--numstat', '-z', '-M',
+                ...buildGitDateArgs(dateFilter),
                 `--format=${RS}%H%x00`,
                 ref, '--', filePath
-              ], { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
+              ];
+              const churnRes = await git.exec(repo.path, churnArgs, { allowNonZero: true, maxBuffer: 16 * 1024 * 1024 });
               const statBySha = new Map();
               if (churnRes.exitCode === 0) {
                 for (const b of churnRes.stdout.split(RS)) {
@@ -678,7 +783,7 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
               }
               runningChurn = commits.slice(0, 40).reverse().map(c => ({
                 sha: c.sha.slice(0, 7),
-                date: c.authorDate.slice(0, 10),
+                date: (c.commitDate || c.authorDate).slice(0, 10),
                 additions: c.additions,
                 deletions: c.deletions
               }));
@@ -695,10 +800,12 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
               path: filePath,
               ref,
               commits,
+              totalCommitsUnfiltered: allCommits.length,
               churn: runningChurn,
               renamesDetected,
               renameNote: 'Git rename detection (git log --follow -M) is heuristic based on content similarity.',
-              contributors: Array.from(contribMap.entries()).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }))
+              contributors: Array.from(contribMap.entries()).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
+              dateFilter: formatDateFilterMeta(dateFilter)
             });
           }
 
@@ -719,6 +826,7 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Time Machine snapshot at a commit
           if (method === 'GET' && sub === 'time-machine') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const sha = assertSafeSingleGitRef(url.searchParams.get('sha') || indexEntry.inspection.headSha || 'HEAD', 'commit');
             const [treeRes, reachableRes] = await Promise.all([
               git.exec(repo.path, ['ls-tree', '-l', '-z', sha], { allowNonZero: true }),
@@ -729,9 +837,12 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
             const reachableSet = new Set(reachableShas);
             const contribSet = new Map();
             let totalReachableInIndex = 0;
+            let totalReachableInRange = 0;
             for (const c of indexEntry.commits) {
               if (!reachableSet.has(c.sha)) continue;
               totalReachableInIndex++;
+              if (dateFilter.active && !isTimestampInRange(getCommitTimestamp(c), dateFilter)) continue;
+              totalReachableInRange++;
               contribSet.set(c.authorName, (contribSet.get(c.authorName) || 0) + 1);
             }
             const commit = indexEntry.commits[indexEntry.shaIndex.get(sha)] || null;
@@ -741,6 +852,8 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
               tree,
               reachableCount: reachableShas.length,
               totalReachableInIndex,
+              totalReachableInRange: dateFilter.active ? totalReachableInRange : totalReachableInIndex,
+              dateFilter: formatDateFilterMeta(dateFilter),
               contributors: Array.from(contribSet.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([name, count]) => ({ name, count })),
               note: 'Read-only Git object inspection (working tree untouched). Historical positions of branch references cannot always be reconstructed from present-day Git data.'
             });
@@ -767,13 +880,16 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
           // Exports (secret-free)
           if (method === 'GET' && sub === 'export/commits.json') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
             const filter = url.searchParams.get('q') || '';
+            const commits = filterCommitsByDate(indexEntry.commits, dateFilter);
             const json = exportCommitsJson({
               repo,
               inspection: indexEntry.inspection,
-              commits: indexEntry.commits,
+              commits,
               filterQuery: filter,
+              dateFilter,
               refsBySha: indexEntry.refsBySha,
               privacyMode
             });
@@ -787,15 +903,17 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
 
           if (method === 'GET' && sub === 'export/metrics.csv') {
             const { repo, indexEntry } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const providerData = providerManager.getCachedData(repoId);
             const privacyMode = url.searchParams.get('privacy') === '1' || repoManager.getPreferences().privacyMode;
             const overview = computeOverview(indexEntry, {
               providerData,
               branchCategories: repoManager.getBranchCategories(),
-              privacyMode
+              privacyMode,
+              dateFilter
             });
-            const contrib = await computeContributorInsights(indexEntry, repo.path, { providerData, privacyMode });
-            const csv = exportMetricsCsv({ repo, overview, contributors: contrib.contributors, privacyMode });
+            const contrib = await computeContributorInsights(indexEntry, repo.path, { providerData, privacyMode, dateFilter });
+            const csv = exportMetricsCsv({ repo, overview, contributors: contrib.contributors, privacyMode, dateFilter });
             res.writeHead(200, {
               'Content-Type': 'text/csv; charset=utf-8',
               'Content-Disposition': `attachment; filename="${repo.name.replace(/[^a-zA-Z0-9._-]/g, '_')}-metrics.csv"`,
@@ -806,11 +924,12 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
 
           if (method === 'GET' && sub === 'export/release-report.md') {
             const { repo } = await requireRepoAndIndex(repoId);
+            const dateFilter = parseDateFilterParams(url.searchParams);
             const fromRef = url.searchParams.get('from');
             const toRef = url.searchParams.get('to');
             if (!fromRef || !toRef) return sendJson(res, 400, { error: 'from and to required' });
             const providerData = providerManager.getCachedData(repoId);
-            const comparison = await compareRefs(repo.path, fromRef, toRef, { providerData });
+            const comparison = await compareRefs(repo.path, fromRef, toRef, { providerData, dateFilter });
             const md = exportReleaseComparisonMarkdown({ repo, comparison });
             const safeFilename = (s) => String(s || '').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
             res.writeHead(200, {

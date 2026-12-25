@@ -140,6 +140,7 @@ export function initInspector(callbacks) {
         <button class="btn btn-sm" id="insp-descendants-btn">${icon('arrowLeft', 12)} Descendants</button>
         <button class="btn btn-sm" id="insp-focus-btn">${icon('target', 12)} Focus</button>
         <button class="btn btn-sm" id="insp-tm-btn">${icon('clock', 12)} Time Machine</button>
+        <button class="btn btn-sm" id="insp-from-date-btn" title="Filter commits starting from this commit's date/time">${icon('filter', 12)} From this date</button>
       </div>
 
       <div>
@@ -192,6 +193,14 @@ export function initInspector(callbacks) {
     inner.querySelector('#insp-descendants-btn')?.addEventListener('click', () => callbacks.onShowLineage?.(detail.sha, 'descendants'));
     inner.querySelector('#insp-focus-btn')?.addEventListener('click', () => callbacks.onFocusSha?.(detail.sha));
     inner.querySelector('#insp-tm-btn')?.addEventListener('click', () => callbacks.onOpenTimeMachine?.(detail.sha));
+    inner.querySelector('#insp-from-date-btn')?.addEventListener('click', () => {
+      const iso = detail.commitDate || detail.authorDate;
+      if (!iso) return;
+      const ms = Date.parse(iso);
+      const normalized = Number.isNaN(ms) ? iso : new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      store.set({ dateFilter: { since: normalized, until: null } });
+      toast(`Filtering commits from ${formatDate(normalized, true)}`, 'info');
+    });
 
     inner.querySelectorAll('[data-jump-sha]').forEach(btn => {
       btn.addEventListener('click', () => callbacks.onSelectCommit?.(btn.dataset.jumpSha));

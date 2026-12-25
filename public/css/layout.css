@@ -459,7 +459,8 @@
 /* Fullscreen Graph mode */
 .app-shell.fullscreen-graph .topbar,
 .app-shell.fullscreen-graph .sidebar,
-.app-shell.fullscreen-graph .breadcrumb-bar {
+.app-shell.fullscreen-graph .breadcrumb-bar,
+.app-shell.fullscreen-graph .date-filter-bar {
   display: none !important;
 }
 

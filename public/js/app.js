@@ -1,5 +1,11 @@
 import { api } from './api.js';
 import { openCommandPalette } from './components/command-palette.js';
+import {
+  buildDateQueryString,
+  formatDateRangeLabel,
+  hasDateFilter,
+  initDateFilterBar
+} from './components/date-filter.js';
 import { initInspector } from './components/inspector.js';
 import { openRepoModal } from './components/repo-modal.js';
 import { icon } from './icons.js';
@@ -32,6 +38,9 @@ const NAV_ITEMS = [
 ];
 
 let graphControls = null;
+let dateFilterBar = null;
+let activeDateFilterHandler = null;
+let lastNavOpts = {};
 
 function applyTheme(theme, { persistRemote = false } = {}) {
   document.documentElement.setAttribute('data-theme', theme);
@@ -162,17 +171,25 @@ const callbacks = {
   },
   onClearLineage: () => graphControls?.clearLineage?.(),
   onSetTheme: (theme) => applyTheme(theme, { persistRemote: true }),
-  registerGraphControls: (ctrl) => { graphControls = ctrl; }
+  onClearDateFilter: () => store.set({ dateFilter: { since: null, until: null } }),
+  onSetDateFilterAnchor: (iso, repoId) => dateFilterBar?.setAnchor(iso, repoId),
+  registerGraphControls: (ctrl) => { graphControls = ctrl; },
+  registerDateFilterHandler: (fn) => { activeDateFilterHandler = fn; }
 };
 
 function syncUrl(viewId, opts = {}, mode = 'push') {
-  const targetUrl = buildRouteUrl(viewId, opts, store.state.activeRepoId);
+  const mergedOpts = {
+    ...opts,
+    since: opts.since !== undefined ? opts.since : (store.state.dateFilter?.since || undefined),
+    until: opts.until !== undefined ? opts.until : (store.state.dateFilter?.until || undefined)
+  };
+  const targetUrl = buildRouteUrl(viewId, mergedOpts, store.state.activeRepoId);
   const currentUrl = `${window.location.pathname}${window.location.search}`;
   if (currentUrl !== targetUrl) {
     if (mode === 'replace') {
-      window.history.replaceState({ viewId, opts, repoId: store.state.activeRepoId }, '', targetUrl);
+      window.history.replaceState({ viewId, opts: mergedOpts, repoId: store.state.activeRepoId }, '', targetUrl);
     } else if (mode === 'push') {
-      window.history.pushState({ viewId, opts, repoId: store.state.activeRepoId }, '', targetUrl);
+      window.history.pushState({ viewId, opts: mergedOpts, repoId: store.state.activeRepoId }, '', targetUrl);
     }
   }
   const viewTitle = VIEW_TITLES[viewId] || viewId;
@@ -181,6 +198,9 @@ function syncUrl(viewId, opts = {}, mode = 'push') {
 }
 
 async function selectRepo(repo) {
+  activeDateFilterHandler = null;
+  store.state.dateFilter = { since: null, until: null };
+  store.state.dateFilterSummary = null;
   store.set({
     activeRepoId: repo.id,
     activeRepo: repo,
@@ -192,6 +212,7 @@ async function selectRepo(repo) {
   });
   updateTopbar();
   await navigate(store.state.activeView === 'settings' ? 'overview' : store.state.activeView);
+  dateFilterBar?.refreshCount();
   toast(`Opened ${repo.name}`, 'success');
 }
 
@@ -199,10 +220,13 @@ async function navigate(viewId, opts = {}, { recordHistory = true, urlMode = 'pu
   destroyGraphView();
   destroyTimeMachine();
   graphControls = null;
+  activeDateFilterHandler = null;
+  lastNavOpts = { ...opts };
 
   store.set({ activeView: viewId });
   renderSidebar();
   updateBreadcrumbs(viewId, opts.initialFile || (opts.initialSha ? shortSha(opts.initialSha, 8) : null));
+  dateFilterBar?.syncVisibility();
   if (opts.initialSha) {
     store.set({ highlightSha: opts.initialSha });
   }
@@ -277,8 +301,14 @@ function initGlobalSearch() {
     dropdown.classList.remove('hidden');
     dropdown.innerHTML = `<div style="padding:12px;color:var(--text-muted)">Searching…</div>`;
     try {
-      const res = await api.get(`/api/repos/${repo.id}/search?q=${encodeURIComponent(q)}&limit=30`);
+      const df = store.state.dateFilter;
+      const qs = buildDateQueryString(df, { q, limit: 30 });
+      const res = await api.get(`/api/repos/${repo.id}/search${qs}`);
       const sections = [];
+
+      if (hasDateFilter(df)) {
+        sections.push(`<div class="search-group-title" style="color:var(--accent-hover)">Date/Time filter active: ${escapeHtml(formatDateRangeLabel(df))}</div>`);
+      }
 
       if (res.refs?.length) {
         sections.push(`<div class="search-group-title">Branches &amp; Tags (${res.refs.length})</div>` +
@@ -356,6 +386,10 @@ function buildPaletteActions() {
     { label: 'Open / Switch Repository', icon: 'repo', hint: 'Repository', run: () => openRepoModal(selectRepo) },
     { label: 'Open Demo Repository', icon: 'sparkles', hint: 'Explore sample Git history', run: () => callbacks.onOpenDemo() },
     { label: 'Toggle Dark / Light Theme', icon: 'sun', shortcut: 'T', run: () => applyTheme((document.documentElement.getAttribute('data-theme') || store.state.theme) === 'dark' ? 'light' : 'dark', { persistRemote: true }) },
+    { label: 'Filter Commits by Date/Time', icon: 'clock', hint: 'Jump to Date/Time filter bar', run: () => dateFilterBar?.focusSince() },
+    ...(hasDateFilter(store.state.dateFilter)
+      ? [{ label: 'Clear Date/Time Filter', icon: 'close', hint: formatDateRangeLabel(store.state.dateFilter), run: () => callbacks.onClearDateFilter() }]
+      : []),
     { label: 'Toggle Full-screen Graph', icon: 'maximize', shortcut: 'F', run: () => store.set({ fullscreenGraph: !store.state.fullscreenGraph }) },
     { label: 'Toggle Sidebar', icon: 'sidebar', shortcut: '[', run: () => { store.set({ sidebarCollapsed: !store.state.sidebarCollapsed }); renderSidebar(); } },
     { label: 'Refresh Repository Index', icon: 'refresh', shortcut: 'R', run: () => refreshActiveRepo() }
@@ -369,6 +403,7 @@ async function refreshActiveRepo() {
   try {
     const res = await api.post(`/api/repos/${repo.id}/refresh`);
     store.set({ graphData: null, overviewData: null });
+    dateFilterBar?.refreshCount();
     toast(`Refreshed ${formatNumber(res.commitCount)} commits in ${res.indexDurationMs}ms`, 'success');
     await navigate(store.state.activeView, {}, { recordHistory: false });
   } catch (err) {
@@ -418,6 +453,21 @@ async function boot() {
   applyTheme(store.state.theme);
   renderSidebar();
   initInspector(callbacks);
+  dateFilterBar = initDateFilterBar({
+    onChange: (df) => {
+      syncUrl(store.state.activeView, lastNavOpts, 'replace');
+      if (activeDateFilterHandler) {
+        activeDateFilterHandler(df);
+      } else if (store.state.activeRepo && store.state.activeView !== 'settings') {
+        navigate(store.state.activeView, lastNavOpts, { recordHistory: false, urlMode: 'replace' });
+      }
+      const searchInput = document.getElementById('global-search-input');
+      const dropdown = document.getElementById('global-search-results');
+      if (searchInput?.value.trim() && dropdown && !dropdown.classList.contains('hidden')) {
+        searchInput.dispatchEvent(new Event('input'));
+      }
+    }
+  });
   initGlobalSearch();
   initKeyboardShortcuts();
 
@@ -477,6 +527,12 @@ async function boot() {
         });
       }
     }
+    store.state.dateFilter = {
+      since: route.opts.since || null,
+      until: route.opts.until || null
+    };
+    dateFilterBar?.syncVisibility();
+    dateFilterBar?.refreshCount();
     await navigate(route.viewId, route.opts, { recordHistory: false, urlMode: 'none' });
   });
 
@@ -503,6 +559,10 @@ async function boot() {
 
     // Resolve initial URL route & repository (?repo= takes priority over localStorage)
     const initialRoute = parseRoute(window.location.pathname, window.location.search);
+    store.state.dateFilter = {
+      since: initialRoute.opts.since || null,
+      until: initialRoute.opts.until || null
+    };
     const repoCandidateId = initialRoute.repoId || store.state.activeRepoId;
     const initialRepo = (list.repos || []).find(r => r.id === repoCandidateId) || null;
     if (initialRepo) {
