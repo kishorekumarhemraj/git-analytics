@@ -125,8 +125,8 @@ export async function renderReleasesView(container, callbacks) {
                   return `<tr class="clickable" data-tag-idx="${idx}">
                     <td><span class="badge ${t.isAnnotatedTag ? 'badge-amber' : 'badge-neutral'} mono">◆ ${escapeHtml(t.name)}</span> ${t.semver?.isPrerelease ? '<span class="badge badge-purple">Pre-release</span>' : ''}</td>
                     <td>${t.isAnnotatedTag ? 'Annotated tag' : 'Lightweight tag'}</td>
-                    <td>${pr ? `<span class="badge badge-green">${escapeHtml(pr.provider)} Release</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
-                    <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.subject || pr?.name || '—')}</td>
+                    <td>${pr ? `<span class="badge badge-green">${escapeHtml(pr.provider)} Release</span>` : '<span style="color:var(--text-muted)">-</span>'}</td>
+                    <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.subject || pr?.name || '-')}</td>
                     <td><span class="sha-chip">${shortSha(t.targetSha, 7)}</span></td>
                     <td class="mono" style="font-size:11px;color:var(--text-muted)">${formatDate(t.taggerDate || t.creatorDate)}</td>
                   </tr>`;

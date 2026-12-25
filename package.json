@@ -1,7 +1,7 @@
 {
   "name": "git-analytics",
   "version": "1.0.0",
-  "description": "Git Analytics — Zero-dependency, read-only Git repository evolution explorer with deterministic DAG, timeline, semantic zoom, time machine, and release reports",
+  "description": "Visual Git history explorer and reporting tool with interactive commit graphs, release comparisons, contributor insights, file history, and a local Time Machine.",
   "type": "module",
   "main": "server/index.js",
   "bin": {

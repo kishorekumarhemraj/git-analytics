@@ -19,9 +19,9 @@ export function shortSha(sha, len = 8) {
 }
 
 export function formatDate(isoOrUnix, includeTime = false) {
-  if (!isoOrUnix) return '—';
+  if (!isoOrUnix) return '-';
   const d = typeof isoOrUnix === 'number' ? new Date(isoOrUnix * 1000) : new Date(isoOrUnix);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   const opts = includeTime
     ? { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
     : { year: 'numeric', month: 'short', day: 'numeric' };
@@ -29,9 +29,9 @@ export function formatDate(isoOrUnix, includeTime = false) {
 }
 
 export function relativeTime(isoOrUnix) {
-  if (!isoOrUnix) return '—';
+  if (!isoOrUnix) return '-';
   const ms = typeof isoOrUnix === 'number' ? isoOrUnix * 1000 : Date.parse(isoOrUnix);
-  if (Number.isNaN(ms)) return '—';
+  if (Number.isNaN(ms)) return '-';
   const diffSec = Math.round((Date.now() - ms) / 1000);
   const abs = Math.abs(diffSec);
   const suffix = diffSec >= 0 ? 'ago' : 'from now';
@@ -44,7 +44,7 @@ export function relativeTime(isoOrUnix) {
 }
 
 export function formatNumber(n) {
-  if (n === null || n === undefined || Number.isNaN(Number(n))) return '—';
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
   return Number(n).toLocaleString();
 }
 
@@ -56,7 +56,7 @@ export function formatBytes(bytes) {
 }
 
 export function formatAge(days) {
-  if (days === null || days === undefined) return '—';
+  if (days === null || days === undefined) return '-';
   if (days < 1) return '< 1 day';
   if (days < 30) return `${days}d`;
   if (days < 365) return `${Math.floor(days / 30)}mo ${days % 30}d`;

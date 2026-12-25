@@ -100,9 +100,9 @@ export async function renderFileEvolutionView(container, callbacks, { initialFil
           <div class="card" style="margin-bottom:14px">
             <div class="card-header"><h2 class="card-title">${icon('compare', 15)} Compare File Between Commits</h2></div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <select class="select select-sm mono" id="fe-from" style="max-width:260px">${commits.map(c => `<option value="${escapeHtml(c.sha)}" ${c.sha === fromSha ? 'selected' : ''}>${shortSha(c.sha, 7)} — ${escapeHtml(c.subject.slice(0, 32))}</option>`).join('')}</select>
+              <select class="select select-sm mono" id="fe-from" style="max-width:260px">${commits.map(c => `<option value="${escapeHtml(c.sha)}" ${c.sha === fromSha ? 'selected' : ''}>${shortSha(c.sha, 7)} - ${escapeHtml(c.subject.slice(0, 32))}</option>`).join('')}</select>
               <span>→</span>
-              <select class="select select-sm mono" id="fe-to" style="max-width:260px">${commits.map(c => `<option value="${escapeHtml(c.sha)}" ${c.sha === toSha ? 'selected' : ''}>${shortSha(c.sha, 7)} — ${escapeHtml(c.subject.slice(0, 32))}</option>`).join('')}</select>
+              <select class="select select-sm mono" id="fe-to" style="max-width:260px">${commits.map(c => `<option value="${escapeHtml(c.sha)}" ${c.sha === toSha ? 'selected' : ''}>${shortSha(c.sha, 7)} - ${escapeHtml(c.subject.slice(0, 32))}</option>`).join('')}</select>
               <button class="btn btn-sm btn-primary" id="fe-diff-btn">Show Diff</button>
             </div>
           </div>

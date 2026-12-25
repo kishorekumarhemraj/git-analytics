@@ -237,7 +237,7 @@ export async function renderGraphView(container, callbacks, {
     focusSha: (sha) => {
       renderer.setSelection({ selectedSha: sha, lineageSet, searchMatchSet });
       if (!renderer.focusSha(sha)) {
-        // Commit might be aggregated under L1/L2 — step to L3 and refocus
+        // Commit might be aggregated under L1/L2 - step to L3 and refocus
         if (semanticLevel < 3) {
           semanticLevel = 3;
           updateToolbarActive();
@@ -318,7 +318,7 @@ export async function renderGraphView(container, callbacks, {
     updateToolbarActive();
     computeAndRender();
     if (groupByMR && (!graphData.mergeRequests || graphData.mergeRequests.length === 0)) {
-      toast('No provider merge requests synced — displaying Git merge topology instead.', 'warn');
+      toast('No provider merge requests synced - displaying Git merge topology instead.', 'warn');
     }
   });
 

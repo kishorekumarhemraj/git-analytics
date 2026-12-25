@@ -882,7 +882,7 @@ export async function createGitAnalyticsServer({ port = PORT, host = HOST } = {}
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   createGitAnalyticsServer().then(({ host, port, cache }) => {
-    console.log(`\n  ${APP_NAME} v${APP_VERSION} — Git Repository Evolution Explorer`);
+    console.log(`\n  ${APP_NAME} v${APP_VERSION} - Git Repository Evolution Explorer`);
     console.log(`  Local URL:   http://${host}:${port}`);
     console.log(`  Cache mode:  ${cache.mode}`);
     console.log(`  Mode:        Read-only (no mutating Git commands)\n`);

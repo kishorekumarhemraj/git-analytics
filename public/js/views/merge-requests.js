@@ -35,7 +35,7 @@ export async function renderMergeRequestsView(container, callbacks) {
             <p class="view-subtitle">
               ${data
                 ? `Synced from <strong>${escapeHtml(data.providerType)}</strong> (${escapeHtml(data.repoSlug)}) · ${mrs.length} request${mrs.length === 1 ? '' : 's'}`
-                : 'Provider integration optional — never assumes every Git merge corresponds to a merge request.'}
+                : 'Provider integration optional - never assumes every Git merge corresponds to a merge request.'}
             </p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -93,9 +93,9 @@ export async function renderMergeRequestsView(container, callbacks) {
                     <td style="font-weight:500">${escapeHtml(m.title)} ${m.draft ? '<span class="badge badge-neutral">Draft</span>' : ''}</td>
                     <td><span class="badge ${m.state === 'merged' ? 'badge-purple' : m.state === 'open' ? 'badge-green' : 'badge-red'}">${escapeHtml(m.state)}</span></td>
                     <td class="mono" style="font-size:11px;color:var(--text-secondary)">${escapeHtml(m.sourceBranch || '?')} → ${escapeHtml(m.targetBranch || '?')}</td>
-                    <td>${escapeHtml(m.author?.name || m.author?.username || '—')}</td>
-                    <td>${m.pipelineStatus ? `<span class="badge ${m.pipelineStatus === 'success' ? 'badge-green' : m.pipelineStatus === 'failed' ? 'badge-red' : 'badge-amber'}">${escapeHtml(m.pipelineStatus)}</span>` : '—'}</td>
-                    <td>${m.mergeCommitSha ? `<span class="sha-chip">${shortSha(m.mergeCommitSha, 7)}</span>` : '—'}</td>
+                    <td>${escapeHtml(m.author?.name || m.author?.username || '-')}</td>
+                    <td>${m.pipelineStatus ? `<span class="badge ${m.pipelineStatus === 'success' ? 'badge-green' : m.pipelineStatus === 'failed' ? 'badge-red' : 'badge-amber'}">${escapeHtml(m.pipelineStatus)}</span>` : '-'}</td>
+                    <td>${m.mergeCommitSha ? `<span class="sha-chip">${shortSha(m.mergeCommitSha, 7)}</span>` : '-'}</td>
                     <td class="mono" style="font-size:11px;color:var(--text-muted)">${formatDate(m.mergedAt || m.createdAt)}</td>
                   </tr>
                 `).join('')}

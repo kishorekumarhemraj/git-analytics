@@ -1,11 +1,11 @@
 # Git Analytics
 
-**Zero-dependency, read-only Git repository evolution explorer** — turn any repository's commit history into an interactive map with deterministic DAG layout, timeline scrubbing, semantic zoom, time machine, and exportable reports.
+Explore how your codebase evolved. Open any local repository to inspect its commit graph, compare releases, trace file history, browse past snapshots, and export clean reports.
 
 [![CI](https://github.com/kishorekumarhemraj/git-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/kishorekumarhemraj/git-analytics/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-22C55E.svg)](https://nodejs.org/)
-[![Dependencies](https://img.shields.io/badge/dependencies-0-06B6D4.svg)](#highlights)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-06B6D4.svg)](#quick-start)
 
 ![Git Analytics Commit Graph (Dark Theme)](docs/screenshots/graph-dark.png)
 
@@ -19,30 +19,28 @@ cd git-analytics
 npm start
 ```
 
-Open **http://127.0.0.1:4377** and click **Explore Demo Repository** (or point it at any local Git repository).
+Open **http://127.0.0.1:4377** and click **Explore Demo Repository**, or open any local repository folder.
 
-## Why Git Analytics?
+## Features
 
-- **Zero npm dependencies, zero frameworks**: Pure Node.js ES modules, native Git CLI, HTML5 Canvas 2D, inline SVG, and Web Workers.
-- **Strictly read-only & safe for private enterprise repos**: Allowlisted Git subcommands only (never runs `commit`, `push`, `pull`, `fetch`, `rebase`, `reset`, `checkout`, or `gc`), `shell: false`, disabled hooks/fsmonitor/pagers, loopback-only HTTP with Origin/Host/CSRF checks, and AES-256-GCM encrypted provider tokens.
-- **Deterministic topology, not force-directed soup**: Stable, repeatable lane assignment supporting octopus merges, unrelated root histories, detached HEAD, worktrees, shallow clones, and SHA-1/SHA-256 repositories.
-- **Built for real scale**: Streaming indexer, persistent local cache outside your repository, virtualized HiDPI Canvas rendering, and Web Worker layout.
+- **Interactive Commit Graph**: Deterministic lane layout rendered on a virtualized HiDPI canvas. Supports octopus merges, unrelated root histories, detached HEAD, worktrees, shallow clones, and SHA-1/SHA-256 repositories.
+- **Vertical Graph & Horizontal Timeline**: Switch between a commit row view with a right-side vertical minimap rail and a horizontal timeline with a full-width bottom scrubber, in topological or chronological order.
+- **4-Level Semantic Zoom**: Step between milestones (L1), merges and pull requests (L2), individual commits (L3), and change inspection (L4). Collapsed chains always show exact commit counts.
+- **Overview & Activity**: Monthly commit chart, 52-week UTC heatmap, branch categories, file hotspots, and tags. Keeps Git merge-commit counts strictly separate from provider merge-request counts.
+- **Merge Requests**: Optional GitHub, GitHub Enterprise, GitLab, and self-managed GitLab adapters with MR-grouped graph mode.
+- **Releases & Tags**: Release timeline, tag comparison, and exportable Markdown reports.
+- **Branches & Comparison**: Ahead/behind counts, merge-base divergence diagram, two-clone comparison, and optional `git patch-id` equivalence checks.
+- **Contributors**: `.mailmap` identity normalization, shared-file collaboration pairs, and Privacy Mode to hide email addresses.
+- **File Evolution**: Heuristic `--follow` rename tracking, line churn chart, and a collapsible side-by-side syntax-highlighted diff viewer.
+- **Time Machine**: Browse the repository tree and file contents at any commit using read-only object inspection without touching your working tree.
+- **Global Search & URL Routing**: Filter by `author:`, `branch:`, `tag:`, `release:`, `type:merge|octopus|root`, `file:`, `mr:`, `after:`, `before:`, SHA prefix, or message text. Every page has a bookmarkable URL (`/graph`, `/timeline`, `/releases`, `/files`, `/compare`, `/time-machine`, etc.).
+- **Exports & Themes**: Export graphs as **SVG/PNG**, metrics as **CSV**, commits as **JSON**, and release comparisons as **Markdown**. Includes Dark and Light themes.
 
-## Highlights
+## Built to Run Locally
 
-- **Dual Orientation & Ordering**: Switch between the **Vertical Commit Graph** (with a full-height vertical minimap rail) and the **Horizontal Evolution Timeline** (with a full-width bottom scrubber), in **Topological** or **Chronological** order.
-- **4-Level Semantic Zoom**: Zoom seamlessly between **L1 Milestones**, **L2 Merges / MRs**, **L3 Commits**, and **L4 Change Inspection** — collapsed chains report exact commit counts without misrepresenting Git topology.
-- **Deep Historical Intelligence**:
-  - **Overview** — KPIs strictly separating Git merge commits from provider merge requests, monthly commit chart, branch categories, 52-week UTC heatmap, hotspots, and tags.
-  - **Merge Requests** — Optional GitHub / GitHub Enterprise and GitLab / self-managed GitLab adapters with MR-grouped graph mode.
-  - **Releases & Tags** — Interactive release timeline, tag comparator, and Markdown release reports.
-  - **Branches & Comparison** — Ahead/behind, merge-base, divergence diagram, two-clone comparison, and optional `git patch-id` equivalence analysis.
-  - **Contributors** — `.mailmap` normalization, collaboration overlap, and Privacy Mode (hides email addresses).
-  - **File Evolution** — Heuristic `--follow` rename tracking, churn chart, and collapsible side-by-side syntax-highlighted diff viewer.
-  - **Time Machine** — Read-only historical slider, playback speed controls, file tree, and blob preview at any commit.
-- **Bookmarkable URLs & Navigation**: Full History API routing (`/overview`, `/graph`, `/timeline`, `/merge-requests`, `/releases`, `/branches`, `/contributors`, `/files`, `/time-machine`, `/compare`, `/settings`) with deep-linking query params (`?repo=`, `?sha=`, `?path=`, `?from=`, `?to=`).
-- **Structured Global Search**: Combine `author:`, `branch:`, `tag:`, `release:`, `type:merge|octopus|root`, `file:`, `mr:`, `after:`, `before:`, SHA prefix, or free text.
-- **Exports & Themes**: Secret-free **SVG / PNG** graphs, **CSV** metrics, **JSON** commits, and **Markdown** release reports in polished **Dark** and **Light** themes.
+- **No runtime dependencies**: Pure Node.js ES modules, native Git CLI, HTML5 Canvas, inline SVG, and Web Workers.
+- **Safe for private repositories**: Uses an allowlist of read-only Git commands (`shell: false`, hooks and fsmonitor disabled), binds to `127.0.0.1` with Host/Origin/CSRF checks, and encrypts optional provider tokens locally with AES-256-GCM.
+- **Fast on large histories**: Streams commit logs, caches indexes outside your repository, and runs layout calculations inside a Web Worker.
 
 ## Screenshots
 
@@ -54,7 +52,7 @@ Open **http://127.0.0.1:4377** and click **Explore Demo Repository** (or point i
 
 ## Benchmarks
 
-Measured locally on macOS (Node.js `v24.14.1`, Git `2.54.0`, native `node:sqlite` cache) via `node scripts/benchmark.js --100k`:
+Measured locally on macOS (Node.js `v24.14.1`, Git `2.54.0`, native `node:sqlite` cache) with `node scripts/benchmark.js --100k`:
 
 | Repository Scale | Stream Index | Warm Cache Load | Search | DAG + Layout | RSS Delta |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -69,8 +67,8 @@ See [docs/benchmarks.md](docs/benchmarks.md) for methodology and caveats.
 ```bash
 npm start      # Start local server at http://127.0.0.1:4377
 npm run dev    # Start with auto-reload (node --watch)
-npm test       # Run automated unit, security, routing, provider & integration tests
-npm run bench  # Benchmark indexing, cache, search, layout & memory
+npm test       # Run automated unit, security, routing, provider, and integration tests
+npm run bench  # Benchmark indexing, cache, search, layout, and memory
 npm run demo   # Pre-generate the sample repository in the local app data directory
 ```
 
@@ -99,7 +97,7 @@ npm run demo   # Pre-generate the sample repository in the local app data direct
 
 ## Known Limitations
 
-- **Branch creation dates & deleted branches**: Git references do not record creation dates or preserve deleted branch names; Git Analytics explicitly never fabricates them.
+- **Branch creation dates and deleted branches**: Git references do not record creation dates or preserve deleted branch names, so they are never fabricated.
 - **Time Machine branch refs**: Present-day Git data cannot always reconstruct where branch pointers stood at an arbitrary historical commit.
 - **Browser slice cap**: Default graph payload loads 15,000 commits per slice (`GET /api/repos/:id/graph?limit=15000`); the backend streams up to 250,000 commits.
 - **Future provider adapters**: GitHub, GitHub Enterprise, GitLab, and self-managed GitLab are implemented. Azure DevOps and Bitbucket are documented extension points on `BaseProviderAdapter`.

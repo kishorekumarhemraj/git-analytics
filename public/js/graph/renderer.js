@@ -1,6 +1,6 @@
 /**
  * High-performance Canvas 2D Graph & Evolution Timeline Rendering Engine.
- * Completely independent of Git CLI — consumes layout output from `layout-engine.js`.
+ * Completely independent of Git CLI - consumes layout output from `layout-engine.js`.
  *
  * Features:
  * - HiDPI / Retina scaling
@@ -459,7 +459,7 @@ export class GraphRenderer {
         ctx.setLineDash([]);
       }
 
-      // Node glyph (distinct shape per topology type — not color alone!)
+      // Node glyph (distinct shape per topology type - not color alone!)
       const nr = Math.max(4, Math.min(7, (isSelected || isHover ? 6.2 : 5) * Math.min(1.15, Math.max(0.82, this.zoom))));
       if (n.kind === 'octopus') {
         drawHexagon(ctx, cx, cy, nr + 2);
@@ -861,7 +861,7 @@ export class GraphRenderer {
       `<?xml version="1.0" encoding="UTF-8"?>`,
       `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">`,
       `<rect width="100%" height="100%" fill="${p.bg}"/>`,
-      `<text x="20" y="24" fill="${p.text}" font-family="sans-serif" font-size="14" font-weight="700">${esc(repoName)} — Git Analytics Commit Graph (${nodes.length} commits)</text>`
+      `<text x="20" y="24" fill="${p.text}" font-family="sans-serif" font-size="14" font-weight="700">${esc(repoName)} - Git Analytics Commit Graph (${nodes.length} commits)</text>`
     ];
 
     for (const e of edges) {

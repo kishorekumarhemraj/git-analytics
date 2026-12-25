@@ -22,7 +22,7 @@ Both SHA-1 (40 hex characters) and SHA-256 (64 hex characters) repositories are 
 | **Default branch** | Detected in order: remote symbolic HEAD (`origin/HEAD`), `init.defaultBranch`, sole local branch, then labeled inferred fallback. Never blindly assumes `main` or `master`. |
 | **Git merge commits vs. Merge requests** | Strictly separated. Merge commits (`parents.length >= 2`) come from Git. Merge/pull request counts show **Unavailable** unless synced from GitHub/GitLab. |
 | **Git tags vs. Provider releases** | Annotated and lightweight tags are distinct from provider-hosted releases. Neither implies a production deployment occurred. |
-| **Branch metadata** | Tip SHA and tip commit date are verified Git facts. Git does not store branch creation dates or deleted branch history — deleted branches are never fabricated. |
+| **Branch metadata** | Tip SHA and tip commit date are verified Git facts. Git does not store branch creation dates or deleted branch history - deleted branches are never fabricated. |
 | **File rename detection** | Uses `git log --follow -M`, which is heuristic content-similarity tracking; clearly labeled in the UI. |
 | **Rewritten history comparison** | Exact commit SHA identity is distinguished from optional `git patch-id --stable` diff-equivalence heuristics. |
 | **Time Machine** | Uses read-only `git ls-tree` and `git show <sha>:<path>`. Explicitly notes that exact historical positions of branch references cannot always be reconstructed. |

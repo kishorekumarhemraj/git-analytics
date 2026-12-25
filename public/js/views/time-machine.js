@@ -49,7 +49,7 @@ export async function renderTimeMachineView(container, callbacks, { initialSha =
       <div class="view-header">
         <div>
           <h1 class="view-title">Repository Time Machine</h1>
-          <p class="view-subtitle">Inspect the exact repository tree and files at any historical commit — 100% read-only.</p>
+          <p class="view-subtitle">Inspect the exact repository tree and files at any historical commit - 100% read-only.</p>
         </div>
       </div>
 

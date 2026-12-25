@@ -34,7 +34,7 @@ export async function renderBranchesView(container, callbacks) {
           <div>
             <h1 class="view-title">Branches</h1>
             <p class="view-subtitle">
-              Comparing against <code class="mono" style="color:var(--green)">${escapeHtml(res.baseRef || '—')}</code>
+              Comparing against <code class="mono" style="color:var(--green)">${escapeHtml(res.baseRef || '-')}</code>
               ${res.defaultBranchSource ? `· Default detected via ${escapeHtml(res.defaultBranchSource)}` : ''}
             </p>
           </div>
@@ -52,7 +52,7 @@ export async function renderBranchesView(container, callbacks) {
 
         <div class="callout info" style="margin-bottom:14px">
           ${icon('info', 15)}
-          <span>Branch categories are visual aids, not assumptions about your workflow. Git references do not record creation dates or historical branch names — deleted branches are never fabricated.</span>
+          <span>Branch categories are visual aids, not assumptions about your workflow. Git references do not record creation dates or historical branch names - deleted branches are never fabricated.</span>
         </div>
 
         <div class="data-table-wrap">
@@ -80,12 +80,12 @@ export async function renderBranchesView(container, callbacks) {
                   <td><span class="badge" style="background:${b.category.color}22;color:${b.category.color};border-color:${b.category.color}55">${escapeHtml(b.category.label)}</span></td>
                   <td><span class="badge badge-neutral">${escapeHtml(b.kind)}</span></td>
                   <td class="mono" style="font-size:11.5px">
-                    ${b.ahead !== null ? `<span style="color:var(--green)">+${b.ahead}</span> / <span style="color:var(--red)">-${b.behind}</span>` : '—'}
+                    ${b.ahead !== null ? `<span style="color:var(--green)">+${b.ahead}</span> / <span style="color:var(--red)">-${b.behind}</span>` : '-'}
                   </td>
                   <td>${b.mergedIntoBase ? '<span class="badge badge-purple">Reachable</span>' : '<span class="badge badge-neutral">Diverged</span>'}</td>
                   <td><span class="sha-chip">${shortSha(b.tipSha, 7)}</span></td>
                   <td style="max-width:260px">
-                    <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${escapeHtml(b.lastCommit?.subject || '—')}</div>
+                    <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${escapeHtml(b.lastCommit?.subject || '-')}</div>
                     <div class="card-subtitle">${formatDate(b.lastCommit?.commitDate)} · ${relativeTime(b.lastCommit?.commitDate)}</div>
                   </td>
                   <td><button class="btn btn-sm" data-br-compare="${escapeHtml(b.name)}" title="Compare with base">${icon('compare', 12)}</button></td>

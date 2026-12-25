@@ -1,6 +1,6 @@
 /**
  * Deterministic, topology-aware DAG lane layout engine.
- * ZERO randomness — identical commit topology always produces identical lanes & colors.
+ * ZERO randomness - identical commit topology always produces identical lanes & colors.
  *
  * Supports:
  * - Linear history, branch divergence, branch convergence

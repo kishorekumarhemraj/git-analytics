@@ -6,7 +6,7 @@ Git Analytics is a zero-dependency, read-only Git Repository Evolution Explorer 
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ Browser Frontend (public/) — Vanilla JS ES Modules, Zero Frameworks  │
+│ Browser Frontend (public/) - Vanilla JS ES Modules, Zero Frameworks  │
 │  ├─ State Manager & Router (state.js, app.js)                        │
 │  ├─ Views (overview, graph/timeline, MR, releases, branches,         │
 │  │         contributors, file evolution, time machine, comparison)   │
@@ -17,7 +17,7 @@ Git Analytics is a zero-dependency, read-only Git Repository Evolution Explorer 
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │ Loopback HTTP + CSRF + SSE
 ┌───────────────────────────────▼──────────────────────────────────────┐
-│ Local Backend (server/) — Node.js 20+ (native node:sqlite on 22.5+)  │
+│ Local Backend (server/) - Node.js 20+ (native node:sqlite on 22.5+)  │
 │  ├─ HTTP Server & Security Gate (index.js, security.js)              │
 │  ├─ Repository Manager (repo-manager.js)                             │
 │  ├─ Streaming Indexer (indexer.js) + Persistent Cache (cache.js)     │

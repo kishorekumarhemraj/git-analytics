@@ -1,6 +1,6 @@
 /**
  * Pure DAG model & semantic zoom engine.
- * Independent of DOM and Git CLI — runs in browser, Web Worker, and Node tests.
+ * Independent of DOM and Git CLI - runs in browser, Web Worker, and Node tests.
  */
 
 export function buildDag(commits, refs = [], headSha = null, mergeRequests = [], defaultBranch = null) {
@@ -185,10 +185,10 @@ export function getDescendants(dag, startSha, maxVisit = 20000) {
 
 /**
  * Semantic Zoom projection.
- * level 1: Overview — keeps HEAD, tagged/release commits, root commits, and merge commits (>=2 parents)
+ * level 1: Overview - keeps HEAD, tagged/release commits, root commits, and merge commits (>=2 parents)
  *          plus collapses linear single-parent commit chains while preserving EXACT ancestor links
  *          and annotating `collapsedCount` so aggregation never misrepresents topology.
- * level 2: Merge Request / Branch Merge View — keeps commits with MR metadata, merges, tags, refs, roots,
+ * level 2: Merge Request / Branch Merge View - keeps commits with MR metadata, merges, tags, refs, roots,
  *          and groups linear non-milestone commits into summary nodes labeled with exact commit counts.
  * level 3 / 4: Full commit view (every commit rendered).
  */

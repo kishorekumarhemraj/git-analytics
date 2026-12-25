@@ -55,7 +55,7 @@ export async function renderSettingsView(container, callbacks) {
             <div class="card-header"><h2 class="card-title">${icon('shield', 15)} Local Cache &amp; Runtime</h2></div>
             <div class="inspector-kv" style="margin-bottom:12px">
               <span class="inspector-k">Git Version</span><span class="inspector-v mono">${escapeHtml(session?.gitVersion || 'unknown')}</span>
-              <span class="inspector-k">Cache Engine</span><span class="inspector-v mono">${escapeHtml(cache.mode || '—')}</span>
+              <span class="inspector-k">Cache Engine</span><span class="inspector-v mono">${escapeHtml(cache.mode || '-')}</span>
               <span class="inspector-k">Cached Repos</span><span class="inspector-v mono">${cache.cachedRepos ?? 0}</span>
               <span class="inspector-k">Cache Size</span><span class="inspector-v mono">${formatBytes(cache.totalSizeBytes || 0)}</span>
             </div>

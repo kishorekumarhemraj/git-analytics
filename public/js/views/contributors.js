@@ -87,7 +87,7 @@ export async function renderContributorsView(container) {
                   <td class="mono">${formatNumber(c.merges)}</td>
                   <td class="mono" style="font-size:11px;color:var(--text-muted)">${formatDate(c.firstDate)}</td>
                   <td class="mono" style="font-size:11px;color:var(--text-muted)">${formatDate(c.lastDate)}</td>
-                  <td class="mono" style="font-size:11px;color:var(--cyan)">${escapeHtml(c.topFiles?.[0]?.path || '—')}</td>
+                  <td class="mono" style="font-size:11px;color:var(--cyan)">${escapeHtml(c.topFiles?.[0]?.path || '-')}</td>
                 </tr>
               `).join('')}
             </tbody>

@@ -255,7 +255,7 @@ export function initInspector(callbacks) {
           <div class="inspector-kv">
             <span class="inspector-k">Tip SHA</span><span class="inspector-v"><button class="sha-chip" data-jump-sha="${escapeHtml(d.tipSha)}">${shortSha(d.tipSha, 10)}</button></span>
             ${d.upstream ? `<span class="inspector-k">Upstream</span><span class="inspector-v mono">${escapeHtml(d.upstream)}</span>` : ''}
-            <span class="inspector-k">Ahead / Behind</span><span class="inspector-v mono">+${d.ahead ?? '—'} / -${d.behind ?? '—'}</span>
+            <span class="inspector-k">Ahead / Behind</span><span class="inspector-v mono">+${d.ahead ?? '-'} / -${d.behind ?? '-'}</span>
             ${d.mergeBase ? `<span class="inspector-k">Merge Base</span><span class="inspector-v"><button class="sha-chip" data-jump-sha="${escapeHtml(d.mergeBase)}">${shortSha(d.mergeBase, 8)}</button></span>` : ''}
           </div>
           <div class="callout info">${icon('info', 14)}<span>Tip SHA and last commit date are verified Git facts. Git does not store original branch creation dates.</span></div>
@@ -287,7 +287,7 @@ export function initInspector(callbacks) {
             ${d.pipelineStatus ? `<span class="badge ${d.pipelineStatus === 'success' ? 'badge-green' : d.pipelineStatus === 'failed' ? 'badge-red' : 'badge-amber'}">CI: ${escapeHtml(d.pipelineStatus)}</span>` : ''}
           </div></div>
           <div class="inspector-kv">
-            <span class="inspector-k">Author</span><span class="inspector-v">${escapeHtml(d.author?.name || d.author?.username || '—')}</span>
+            <span class="inspector-k">Author</span><span class="inspector-v">${escapeHtml(d.author?.name || d.author?.username || '-')}</span>
             <span class="inspector-k">Branches</span><span class="inspector-v mono">${escapeHtml(d.sourceBranch || '?')} → ${escapeHtml(d.targetBranch || '?')}</span>
             <span class="inspector-k">Created</span><span class="inspector-v">${escapeHtml(formatDate(d.createdAt, true))}</span>
             ${d.mergedAt ? `<span class="inspector-k">Merged</span><span class="inspector-v">${escapeHtml(formatDate(d.mergedAt, true))}</span>` : ''}

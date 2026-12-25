@@ -15,7 +15,7 @@ function csvCell(val) {
 
 export function exportCommitsJson({ repo, inspection, commits, filterQuery = '', refsBySha = new Map(), privacyMode = false }) {
   return JSON.stringify({
-    exportedBy: 'Git Analytics — Repository Evolution Explorer',
+    exportedBy: 'Git Analytics - Repository Evolution Explorer',
     exportedAt: new Date().toISOString(),
     repository: {
       name: repo.name,
@@ -91,7 +91,7 @@ export function exportReleaseComparisonMarkdown({ repo, comparison }) {
     ''
   ];
   for (const c of comparison.commits.slice(0, 200)) {
-    lines.push(`- \`${c.sha.slice(0, 8)}\` ${c.subject} — *${c.authorName}* (${(c.commitDate || '').slice(0, 10)})`);
+    lines.push(`- \`${c.sha.slice(0, 8)}\` ${c.subject} - *${c.authorName}* (${(c.commitDate || '').slice(0, 10)})`);
   }
   if (comparison.commits.length > 200) {
     lines.push(`- *… and ${comparison.commits.length - 200} more commits*`);

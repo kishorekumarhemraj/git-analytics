@@ -92,7 +92,7 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   write('src/collector.js', `export class Collector {\n  constructor(config) {\n    this.config = config;\n    this.buffer = [];\n  }\n  record(metric) {\n    this.buffer.push({ ...metric, ts: Date.now() });\n    if (this.buffer.length >= this.config.batchSize) {\n      return this.flush();\n    }\n    return null;\n  }\n  flush() {\n    const batch = this.buffer;\n    this.buffer = [];\n    return batch;\n  }\n}\n`);
   commit('Implement in-memory metric collector buffer', AUTHORS.priyaAlt, 40);
 
-  g(['tag', '-a', 'v0.1.0', '-m', 'Aurora 0.1.0 — initial prototype with metric collector'], AUTHORS.elena, tick(6));
+  g(['tag', '-a', 'v0.1.0', '-m', 'Aurora 0.1.0 - initial prototype with metric collector'], AUTHORS.elena, tick(6));
 
   // 2. Feature branch: auth (regular merge)
   g(['checkout', '-b', 'feature/api-auth'], AUTHORS.marcus, tick(2));
@@ -138,7 +138,7 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   write('CHANGELOG.md', '## v1.0.0\n\n- Added bearer auth & rate limiting\n- Refactored metric collector module\n- Added health diagnostics\n');
   write('package.json', JSON.stringify({ name: 'aurora-telemetry', version: '1.0.0', type: 'module', dependencies: { 'fast-hash': '^1.2.0' } }, null, 2) + '\n');
   commit('Finalize v1.0.0 changelog and package version', AUTHORS.elena, 36);
-  g(['tag', '-a', 'v1.0.0', '-m', 'Aurora 1.0.0 — first stable release\n\nIncludes authentication, rate limiting, and refactored metrics pipeline.'], AUTHORS.elena, tick(2));
+  g(['tag', '-a', 'v1.0.0', '-m', 'Aurora 1.0.0 - first stable release\n\nIncludes authentication, rate limiting, and refactored metrics pipeline.'], AUTHORS.elena, tick(2));
 
   g(['checkout', 'main'], AUTHORS.elena, tick(2));
   g(['merge', '--no-ff', 'release/1.0', '-m', 'Merge release/1.0 into main'], AUTHORS.elena, tick(6));
@@ -166,7 +166,7 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   g(['checkout', '-b', 'hotfix/auth-timing', 'v1.0.0'], AUTHORS.sofia, tick(4));
   write('src/auth/token.js', `import crypto from 'node:crypto';\n\nexport function verifyToken(header, secret) {\n  if (!header || !header.startsWith('Bearer ') || !secret) return false;\n  const a = Buffer.from(header.slice(7));\n  const b = Buffer.from(secret);\n  return a.length === b.length && crypto.timingSafeEqual(a, b);\n}\n`);
   commit('Use constant-time comparison for bearer token verification', AUTHORS.sofia, 14);
-  g(['tag', '-a', 'v1.0.1', '-m', 'Aurora 1.0.1 — security hotfix for timing-safe token check'], AUTHORS.sofia, tick(2));
+  g(['tag', '-a', 'v1.0.1', '-m', 'Aurora 1.0.1 - security hotfix for timing-safe token check'], AUTHORS.sofia, tick(2));
 
   g(['checkout', 'main'], AUTHORS.elena, tick(2));
   g(['merge', '--no-ff', 'hotfix/auth-timing', '-m', 'Merge hotfix/auth-timing into main'], AUTHORS.elena, tick(8));
@@ -204,7 +204,7 @@ export function generateRichRepo(targetDir, { force = false } = {}) {
   write('package.json', JSON.stringify({ name: 'aurora-telemetry', version: '2.0.0', type: 'module', dependencies: { 'fast-hash': '^2.0.0', 'lru-tiny': '^1.1.0' } }, null, 2) + '\n');
   write('CHANGELOG.md', '## v2.0.0\n\n- Added CSV, NDJSON, and Prometheus exporters\n- Added query planner, executor, and bounded cache\n- Merged standalone handbook into guide/\n- Fixed timing-safe bearer token comparison\n\n## v1.0.1\n\n- Security hotfix for bearer token verification\n\n## v1.0.0\n\n- Initial stable release\n');
   commit('Prepare Aurora v2.0.0 release', AUTHORS.elena, 36);
-  g(['tag', '-a', 'v2.0.0', '-m', 'Aurora 2.0.0 — exporters, query engine, and handbook'], AUTHORS.elena, tick(2));
+  g(['tag', '-a', 'v2.0.0', '-m', 'Aurora 2.0.0 - exporters, query engine, and handbook'], AUTHORS.elena, tick(2));
 
   // Ongoing feature branch (diverged from v2.0.0)
   g(['checkout', '-b', 'feature/streaming-grpc'], AUTHORS.sofia, tick(4));

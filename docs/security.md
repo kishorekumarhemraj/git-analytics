@@ -7,7 +7,7 @@ Git Analytics is designed to be safe for inspecting private enterprise repositor
 `server/git-executor.js` enforces an explicit allowlist of read-only Git subcommands. Mutating commands (`commit`, `push`, `pull`, `fetch`, `rebase`, `reset`, `checkout`, `branch -D`, `tag -a`, `remote add`, `config` writes, `worktree remove`, `gc`) are programmatically rejected before spawning.
 
 Every Git invocation also passes:
-- `shell: false` (argument-array spawning only — immune to shell command injection)
+- `shell: false` (argument-array spawning only - immune to shell command injection)
 - `-c core.fsmonitor=false -c core.hooksPath=/dev/null -c diff.external= -c core.pager=cat`
 - `GIT_TERMINAL_PROMPT=0` and `GIT_CONFIG_NOSYSTEM=1`
 
